@@ -30,6 +30,24 @@ npx serve tuneletter
 python -m http.server 8000 --directory tuneletter
 ```
 
+## Spotify login (optional)
+
+The composer can show your own Spotify music and let you preview it before
+sending a letter. It uses Spotify's Authorization Code + PKCE flow, so there is
+no server and no client secret.
+
+1. Create a free app at https://developer.spotify.com/dashboard.
+2. In the app settings, add this Redirect URI exactly:
+   `https://landlordraffy.github.io/tuneletter/` (and `http://localhost:8000/`
+   if you serve it locally).
+3. Copy the app's Client ID and paste it into the "From your Spotify" box in
+   the composer. It stays in your browser.
+4. Press "Log in with Spotify". Browse your top tracks and saved songs, hear
+   them in the player, and fill the letter with one click.
+
+Spotify apps in development mode only let the app owner (and users you add in
+the dashboard) log in.
+
 ## Files
 
 | File | Purpose |
@@ -45,7 +63,7 @@ python -m http.server 8000 --directory tuneletter
 - Song titles and artists are credited to their creators; no lyrics or audio are
   included. The YouTube player is loaded from `youtube-nocookie.com` and the
   Spotify player from `open.spotify.com/embed`, only when the recipient presses
-  play. There is no Spotify login: a static site has no server to keep an app
-  secret, so links and embeds are the connection.
+  play. Spotify login tokens live in your browser's `localStorage` and are only
+  sent to Spotify's own API.
 
 Made for the hopelessly sentimental. 💌

@@ -220,6 +220,192 @@ function deleteFromHistory(id) {
   saveHistory(loadHistory().filter((item) => item.id !== id));
 }
 
+/* ------------------------- spotify login ------------------------ */
+
+const SPOTIFY_API = 'https://api.spotify.com/v1';
+const SPOTIFY_AUTH = 'https://accounts.spotify.com/authorize';
+const SPOTIFY_TOKEN = 'https://accounts.spotify.com/api/token';
+const SPOTIFY_SCOPES = 'user-read-private user-read-email user-library-read user-top-read playlist-read-private';
+const SPOTIFY_CLIENT_KEY = 'tuneletter.spotify.clientId';
+const SPOTIFY_TOKENS_KEY = 'tuneletter.spotify.tokens';
+const SPOTIFY_VERIFIER_KEY = 'tuneletter.spotify.verifier';
+const SPOTIFY_STATE_KEY = 'tuneletter.spotify.state';
+const SPOTIFY_RETURN_KEY = 'tuneletter.spotify.return';
+
+const spotifyRedirectUri = () => location.origin + location.pathname;
+
+function readStore(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeStore(key, value) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch (_) {
+    /* ignore */
+  }
+}
+
+const spotifyClientId = () => readStore(SPOTIFY_CLIENT_KEY) || '';
+const setSpotifyClientId = (id) => writeStore(SPOTIFY_CLIENT_KEY, id || null);
+
+function loadSpotifyTokens() {
+  try {
+    return JSON.parse(readStore(SPOTIFY_TOKENS_KEY) || 'null');
+  } catch (_) {
+    return null;
+  }
+}
+
+function saveSpotifyTokens(tokens) {
+  writeStore(SPOTIFY_TOKENS_KEY, tokens ? JSON.stringify(tokens) : null);
+}
+
+const clearSpotifyTokens = () => saveSpotifyTokens(null);
+
+function randomString(length) {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
+  const bytes = crypto.getRandomValues(new Uint8Array(length));
+  return Array.from(bytes, (b) => chars[b % chars.length]).join('');
+}
+
+function toBase64url(buffer) {
+  let text = '';
+  new Uint8Array(buffer).forEach((b) => { text += String.fromCharCode(b); });
+  return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function spotifyChallenge(verifier) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  return toBase64url(digest);
+}
+
+function canSpotifyLogin() {
+  return Boolean(spotifyClientId() && window.crypto && crypto.subtle && location.protocol !== 'file:');
+}
+
+async function spotifyLogin() {
+  if (!spotifyClientId()) {
+    toast('Add your Spotify Client ID first.');
+    return;
+  }
+  if (!canSpotifyLogin()) {
+    toast('Spotify login needs https (or localhost) and a Client ID.');
+    return;
+  }
+  const verifier = randomString(96);
+  const state = randomString(16);
+  sessionStorage.setItem(SPOTIFY_VERIFIER_KEY, verifier);
+  sessionStorage.setItem(SPOTIFY_STATE_KEY, state);
+  sessionStorage.setItem(SPOTIFY_RETURN_KEY, location.hash || '#/compose');
+
+  const url = new URL(SPOTIFY_AUTH);
+  url.searchParams.set('client_id', spotifyClientId());
+  url.searchParams.set('response_type', 'code');
+  url.searchParams.set('redirect_uri', spotifyRedirectUri());
+  url.searchParams.set('scope', SPOTIFY_SCOPES);
+  url.searchParams.set('code_challenge_method', 'S256');
+  url.searchParams.set('code_challenge', await spotifyChallenge(verifier));
+  url.searchParams.set('state', state);
+  location.href = url.toString();
+}
+
+async function spotifyTokenRequest(body) {
+  const res = await fetch(SPOTIFY_TOKEN, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(body)
+  });
+  if (!res.ok) throw new Error(`Spotify token error ${res.status}`);
+  const data = await res.json();
+  return {
+    access_token: data.access_token,
+    refresh_token: data.refresh_token || (loadSpotifyTokens() || {}).refresh_token || '',
+    expires_at: Date.now() + (data.expires_in || 3600) * 1000 - 60000
+  };
+}
+
+function spotifyExchangeCode(code) {
+  return spotifyTokenRequest({
+    client_id: spotifyClientId(),
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: spotifyRedirectUri(),
+    code_verifier: sessionStorage.getItem(SPOTIFY_VERIFIER_KEY) || ''
+  });
+}
+
+async function spotifyRefresh() {
+  const tokens = loadSpotifyTokens();
+  if (!tokens || !tokens.refresh_token) return null;
+  try {
+    const fresh = await spotifyTokenRequest({
+      client_id: spotifyClientId(),
+      grant_type: 'refresh_token',
+      refresh_token: tokens.refresh_token
+    });
+    saveSpotifyTokens(fresh);
+    return fresh;
+  } catch (_) {
+    clearSpotifyTokens();
+    return null;
+  }
+}
+
+async function spotifyApi(path, retry = true) {
+  let tokens = loadSpotifyTokens();
+  if (!tokens) throw new Error('Not logged in');
+  if (Date.now() > (tokens.expires_at || 0)) {
+    tokens = await spotifyRefresh();
+    if (!tokens) throw new Error('Spotify session expired');
+  }
+  const res = await fetch(SPOTIFY_API + path, {
+    headers: { Authorization: `Bearer ${tokens.access_token}` }
+  });
+  if (res.status === 401 && retry && (await spotifyRefresh())) {
+    return spotifyApi(path, false);
+  }
+  if (!res.ok) throw new Error(`Spotify API error ${res.status}`);
+  return res.json();
+}
+
+async function handleSpotifyRedirect() {
+  const params = new URLSearchParams(location.search);
+  const code = params.get('code');
+  const denied = params.get('error');
+  if (!code && !denied) return;
+
+  const state = params.get('state');
+  const returnHash = sessionStorage.getItem(SPOTIFY_RETURN_KEY) || '#/compose';
+  history.replaceState(null, '', location.pathname + location.hash);
+
+  if (denied) {
+    toast('Spotify login was cancelled.');
+    return;
+  }
+  if (state !== sessionStorage.getItem(SPOTIFY_STATE_KEY)) {
+    toast('Spotify login could not be verified. Try again.');
+    return;
+  }
+
+  try {
+    saveSpotifyTokens(await spotifyExchangeCode(code));
+    toast('Spotify connected');
+    location.hash = returnHash;
+  } catch (_) {
+    toast('Spotify login failed. Check the app settings.');
+  } finally {
+    sessionStorage.removeItem(SPOTIFY_VERIFIER_KEY);
+    sessionStorage.removeItem(SPOTIFY_STATE_KEY);
+    sessionStorage.removeItem(SPOTIFY_RETURN_KEY);
+  }
+}
+
 /* -------------------------- ui helpers -------------------------- */
 
 let toastTimer = 0;
@@ -421,6 +607,41 @@ function buildDraft(params) {
   return draft;
 }
 
+function spotifyPanelHTML() {
+  const clientId = spotifyClientId();
+  const tokens = loadSpotifyTokens();
+
+  let body;
+  if (!clientId) {
+    body = `
+      <p class="label-note">Log in with Spotify to pick from your own music. Paste your Spotify app&rsquo;s Client ID to start.</p>
+      <div class="spotify-connect">
+        <input id="spotify-client-id" type="text" placeholder="Spotify Client ID" autocomplete="off" spellcheck="false" />
+        <button type="button" class="btn btn--small" id="spotify-save-client">Save</button>
+      </div>
+      <p class="label-note">Make one free at developer.spotify.com, then add this redirect URI in the app settings: <code>${esc(spotifyRedirectUri())}</code></p>`;
+  } else if (!tokens) {
+    body = `
+      <div class="spotify-connect">
+        <button type="button" class="btn btn--small btn--spotify" id="spotify-login">Log in with Spotify</button>
+        <button type="button" class="text-link" id="spotify-forget-client">Use a different Client ID</button>
+      </div>`;
+  } else {
+    body = `
+      <div class="spotify-connect">
+        <span class="label-note" id="spotify-who">Connected to Spotify</span>
+        <button type="button" class="text-link" id="spotify-logout">Log out</button>
+      </div>
+      <ul class="spotify-tracks" id="spotify-tracks"><li class="label-note">Loading your music&hellip;</li></ul>`;
+  }
+
+  return `
+      <div class="field spotify-panel" id="spotify-panel">
+        <label>From your Spotify <span class="label-note">optional</span></label>
+        ${body}
+      </div>`;
+}
+
 function composeView(params) {
   const draft = buildDraft(params);
 
@@ -463,6 +684,8 @@ function composeView(params) {
           <button class="text-link" type="button" id="find-spotify">Find it on Spotify ↗</button>
         </div>
       </div>
+
+      ${spotifyPanelHTML()}
 
       <div class="field">
         <label id="mood-label">Mood</label>
@@ -579,6 +802,122 @@ function wireCompose(params) {
     }
     window.open(`https://open.spotify.com/search/${encodeURIComponent(query)}`, '_blank', 'noopener');
   });
+
+  function wireSpotifyPanel() {
+    const save = $('#spotify-save-client');
+    if (save) {
+      save.addEventListener('click', () => {
+        const input = $('#spotify-client-id');
+        const id = input ? input.value.trim() : '';
+        if (!id) {
+          toast('Paste the Client ID first.');
+          return;
+        }
+        setSpotifyClientId(id);
+        toast('Spotify Client ID saved');
+        renderSpotifyPanel();
+      });
+    }
+
+    const forget = $('#spotify-forget-client');
+    if (forget) {
+      forget.addEventListener('click', () => {
+        setSpotifyClientId('');
+        renderSpotifyPanel();
+      });
+    }
+
+    const login = $('#spotify-login');
+    if (login) login.addEventListener('click', spotifyLogin);
+
+    const logout = $('#spotify-logout');
+    if (logout) {
+      logout.addEventListener('click', () => {
+        clearSpotifyTokens();
+        renderSpotifyPanel();
+      });
+    }
+
+    const list = $('#spotify-tracks');
+    if (list) {
+      list.addEventListener('click', (event) => {
+        const hear = event.target.closest('[data-hear]');
+        if (hear) {
+          const row = hear.closest('.spotify-track');
+          const old = row.querySelector('.spotify-track__player');
+          if (old) {
+            old.remove();
+            return;
+          }
+          const player = document.createElement('div');
+          player.className = 'player player--spotify spotify-track__player';
+          player.style.setProperty('--player-h', '152px');
+          player.innerHTML = `<iframe src="https://open.spotify.com/embed/track/${encodeURIComponent(hear.dataset.hear)}?utm_source=generator" title="Spotify player" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
+          row.appendChild(player);
+          return;
+        }
+        const use = event.target.closest('[data-use]');
+        if (use) {
+          form.elements.title.value = use.dataset.title;
+          form.elements.artist.value = use.dataset.artist;
+          form.elements.link.value = `https://open.spotify.com/track/${use.dataset.use}`;
+          syncPreview();
+          toast('Song added to the letter');
+        }
+      });
+      loadSpotifyLibrary();
+    }
+  }
+
+  function renderSpotifyPanel() {
+    const panel = $('#spotify-panel');
+    if (!panel) return;
+    panel.outerHTML = spotifyPanelHTML();
+    wireSpotifyPanel();
+  }
+
+  async function loadSpotifyLibrary() {
+    const list = $('#spotify-tracks');
+    if (!list) return;
+    try {
+      const [me, top, saved] = await Promise.all([
+        spotifyApi('/me'),
+        spotifyApi('/me/top/tracks?limit=25&time_range=medium_term'),
+        spotifyApi('/me/tracks?limit=25')
+      ]);
+      const seen = new Set();
+      const tracks = [];
+      [...(top.items || []), ...((saved.items || []).map((item) => item.track))].forEach((track) => {
+        if (!track || !track.id || seen.has(track.id)) return;
+        seen.add(track.id);
+        tracks.push(track);
+      });
+      const who = $('#spotify-who');
+      if (who) who.textContent = `Connected as ${me.display_name || 'you'}`;
+      if (!list.isConnected) return;
+      if (!tracks.length) {
+        list.innerHTML = '<li class="label-note">Nothing here yet &mdash; save a few songs on Spotify first.</li>';
+        return;
+      }
+      list.innerHTML = tracks.map((track) => {
+        const artists = track.artists.map((a) => a.name).join(', ');
+        return `
+        <li class="spotify-track">
+          <div class="spotify-track__meta">
+            <strong>${esc(track.name)}</strong>
+            <span>${esc(artists)}</span>
+          </div>
+          <button type="button" class="track__play track__play--spotify" data-hear="${esc(track.id)}" aria-label="Hear ${esc(track.name)}">♫</button>
+          <button type="button" class="text-link" data-use="${esc(track.id)}" data-title="${esc(track.name)}" data-artist="${esc(artists)}">Use</button>
+        </li>`;
+      }).join('');
+    } catch (error) {
+      if (!list.isConnected) return;
+      list.innerHTML = `<li class="label-note">Could not load your Spotify music. ${esc(error.message || '')}</li>`;
+    }
+  }
+
+  wireSpotifyPanel();
 
   $('#random-song').addEventListener('click', () => {
     const song = SONGS[Math.floor(Math.random() * SONGS.length)];
@@ -846,7 +1185,7 @@ function init() {
     }
   });
 
-  render();
+  handleSpotifyRedirect().catch(() => {}).finally(render);
 }
 
 init();
