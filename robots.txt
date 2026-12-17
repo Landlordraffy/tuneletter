@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://landlordraffy.github.io/tuneletter/sitemap.xml
