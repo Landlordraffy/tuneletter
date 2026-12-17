@@ -1,0 +1,852 @@
+'use strict';
+
+/* ============================================================
+   TuneLetter
+   A song-letter maker that runs entirely in the browser.
+   Letters travel inside the link (base64url), history in localStorage.
+   ============================================================ */
+
+/* ----------------------------- data ----------------------------- */
+
+const MOODS = [
+  { id: 'love',   label: 'in love',      emoji: '💗', color: 'var(--rose)' },
+  { id: 'miss',   label: 'missing you',  emoji: '🌙', color: 'var(--lavender)' },
+  { id: 'thanks', label: 'thankful',     emoji: '🌷', color: 'var(--sage)' },
+  { id: 'sorry',  label: 'sorry',        emoji: '🕊️', color: 'var(--coral)' },
+  { id: 'yay',    label: 'celebrating',  emoji: '✨', color: 'var(--gold)' },
+  { id: 'random', label: 'just because', emoji: '🎧', color: 'var(--ink)' }
+];
+
+const STICKERS = ['❤️', '🌷', '✨', '🌙', '☕', '🐚', '🎧', '🕊️'];
+
+const SONGS = [
+  { title: 'Space Song', artist: 'Beach House', mood: 'love' },
+  { title: 'September', artist: 'Earth, Wind & Fire', mood: 'yay' },
+  { title: 'Wish You Were Here', artist: 'Pink Floyd', mood: 'miss' },
+  { title: 'Graceland', artist: 'Paul Simon', mood: 'thanks' },
+  { title: 'Ivy', artist: 'Frank Ocean', mood: 'love' },
+  { title: 'The Night We Met', artist: 'Lord Huron', mood: 'sorry' },
+  { title: 'Dreams', artist: 'Fleetwood Mac', mood: 'random' },
+  { title: 'Dancing Queen', artist: 'ABBA', mood: 'yay' },
+  { title: "Lovers' Carvings", artist: 'Bibio', mood: 'love' },
+  { title: "Where'd All the Time Go?", artist: 'Dr. Dog', mood: 'miss' },
+  { title: 'Golden', artist: 'Harry Styles', mood: 'thanks' },
+  { title: 'Back to the Old House', artist: 'The Smiths', mood: 'sorry' },
+  { title: 'Here Comes the Sun', artist: 'The Beatles', mood: 'random' },
+  { title: 'Electric Love', artist: 'BØRNS', mood: 'love' },
+  { title: "Don't Stop Me Now", artist: 'Queen', mood: 'yay' },
+  { title: 'I Will Follow You Into the Dark', artist: 'Death Cab for Cutie', mood: 'miss' },
+  { title: 'Kind & Generous', artist: 'Natalie Merchant', mood: 'thanks' },
+  { title: 'Crying', artist: 'Roy Orbison', mood: 'sorry' },
+  { title: 'Banana Pancakes', artist: 'Jack Johnson', mood: 'random' },
+  { title: 'Cherry Wine', artist: 'Hozier', mood: 'love' },
+  { title: 'Valerie', artist: 'Mark Ronson ft. Amy Winehouse', mood: 'yay' },
+  { title: 'Re: Stacks', artist: 'Bon Iver', mood: 'miss' },
+  { title: 'Thank You', artist: 'Led Zeppelin', mood: 'thanks' },
+  { title: 'Apologize', artist: 'OneRepublic', mood: 'sorry' },
+  { title: 'Coffee', artist: 'beabadoobee', mood: 'random' },
+  { title: 'The Dress Looks Nice on You', artist: 'Sufjan Stevens', mood: 'love' },
+  { title: 'Walking on a Dream', artist: 'Empire of the Sun', mood: 'yay' },
+  { title: 'Moon River', artist: 'Andy Williams', mood: 'miss' },
+  { title: 'Count on Me', artist: 'Bruno Mars', mood: 'thanks' },
+  { title: 'Sorry Seems to Be the Hardest Word', artist: 'Elton John', mood: 'sorry' },
+  { title: 'Put Your Records On', artist: 'Corinne Bailey Rae', mood: 'random' }
+];
+
+const SAMPLE_LETTERS = [
+  {
+    to: 'Maya',
+    from: 'Nico',
+    mood: 'love',
+    title: "Lovers' Carvings",
+    artist: 'Bibio',
+    message: 'I heard this on the way home and thought of the way you hum when you cook. That is all. That is the whole letter.',
+    stickers: ['❤️', '🌷']
+  },
+  {
+    to: 'Dad',
+    from: 'Sam',
+    mood: 'thanks',
+    title: 'Graceland',
+    artist: 'Paul Simon',
+    message: 'For every Sunday drive where you let me pick the music. I finally get why you never skipped this one.',
+    stickers: ['✨', '☕']
+  },
+  {
+    to: 'Jules',
+    from: 'Ari',
+    mood: 'miss',
+    title: 'Space Song',
+    artist: 'Beach House',
+    message: 'It is 1 a.m., the city is loud, and this song is the exact shape of missing you. Come back soon?',
+    stickers: ['🌙', '🐚']
+  }
+];
+
+/* --------------------------- constants -------------------------- */
+
+const DRAFT_KEY = 'tuneletter.draft';
+const HISTORY_KEY = 'tuneletter.history';
+const MAX_STICKERS = 4;
+
+/* ---------------------------- helpers --------------------------- */
+
+const $ = (sel, el = document) => el.querySelector(sel);
+const $$ = (sel, el = document) => Array.from(el.querySelectorAll(sel));
+
+const esc = (value = '') =>
+  String(value).replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[ch]));
+
+const moodById = (id) => MOODS.find((m) => m.id === id) || MOODS[0];
+
+function youtubeId(url) {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\./, '');
+    if (host === 'youtu.be') return u.pathname.slice(1).split('/')[0] || null;
+    if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com') {
+      const v = u.searchParams.get('v');
+      if (v) return v;
+      const match = u.pathname.match(/\/(?:embed|shorts|live)\/([\w-]{6,})/);
+      if (match) return match[1];
+    }
+  } catch (_) {
+    /* not a url, that's fine */
+  }
+  return null;
+}
+
+function spotifyEmbed(url) {
+  if (!url) return null;
+  const kinds = ['track', 'album', 'playlist', 'episode', 'show'];
+  try {
+    if (url.startsWith('spotify:')) {
+      const parts = url.split(':');
+      if (kinds.includes(parts[1]) && parts[2]) return { kind: parts[1], id: parts[2] };
+      return null;
+    }
+    const u = new URL(url);
+    if (u.hostname.replace(/^www\./, '') !== 'open.spotify.com') return null;
+    const parts = u.pathname.split('/').filter(Boolean);
+    const i = parts.findIndex((part) => kinds.includes(part));
+    if (i >= 0 && parts[i + 1]) return { kind: parts[i], id: parts[i + 1] };
+  } catch (_) {
+    /* not a url, that's fine */
+  }
+  return null;
+}
+
+function encodeLetter(data) {
+  const bytes = new TextEncoder().encode(JSON.stringify(data));
+  let binary = '';
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function decodeLetter(str) {
+  try {
+    let base = str.replace(/-/g, '+').replace(/_/g, '/');
+    while (base.length % 4) base += '=';
+    const binary = atob(base);
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    const data = JSON.parse(new TextDecoder().decode(bytes));
+    return data && typeof data === 'object' ? data : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function newId() {
+  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+}
+
+/* -------------------------- storage ----------------------------- */
+
+function loadDraft() {
+  try {
+    return JSON.parse(sessionStorage.getItem(DRAFT_KEY)) || {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function saveDraft(draft) {
+  try {
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  } catch (_) {
+    /* storage can be blocked; the page still works */
+  }
+}
+
+function clearDraft() {
+  try {
+    sessionStorage.removeItem(DRAFT_KEY);
+  } catch (_) {
+    /* ignore */
+  }
+}
+
+function loadHistory() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(HISTORY_KEY));
+    return Array.isArray(raw) ? raw.filter((item) => item && item.title) : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveHistory(list) {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 50)));
+  } catch (_) {
+    /* ignore */
+  }
+}
+
+function addToHistory(letter) {
+  const list = loadHistory().filter((item) => item.id !== letter.id);
+  list.unshift(letter);
+  saveHistory(list);
+}
+
+function deleteFromHistory(id) {
+  saveHistory(loadHistory().filter((item) => item.id !== id));
+}
+
+/* -------------------------- ui helpers -------------------------- */
+
+let toastTimer = 0;
+
+function toast(message) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = message;
+  el.classList.add('is-visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('is-visible'), 2300);
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (_) {
+    try {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand('copy');
+      area.remove();
+      return ok;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+/* ------------------------- letter card -------------------------- */
+
+function letterCardHTML(d = {}, opts = {}) {
+  const mood = moodById(d.mood);
+  const yt = youtubeId(d.link);
+  const sp = spotifyEmbed(d.link);
+  const plain = Boolean(opts.preview);
+
+  const stickers = (d.stickers || [])
+    .map((s, i) => `<span class="sticker" style="--i:${i}">${s}</span>`)
+    .join('');
+
+  const play = yt && !plain
+    ? `<button class="track__play" type="button" data-yt="${esc(yt)}" aria-label="Play ${esc(d.title || 'the song')}">▶</button>`
+    : sp && !plain
+      ? `<button class="track__play track__play--spotify" type="button" data-spotify="${esc(sp.kind)}:${esc(sp.id)}" aria-label="Play ${esc(d.title || 'the song')} on Spotify">♫</button>`
+      : '';
+
+  const link = d.link && !yt && !sp && !plain
+    ? `<a class="track__link" href="${esc(d.link)}" target="_blank" rel="noopener noreferrer">open ↗</a>`
+    : '';
+
+  const slot = (yt || sp) && !plain ? '<div class="player-slot" hidden></div>' : '';
+
+  return `
+    <article class="letter-card" style="--mood:${mood.color}">
+      <header class="letter-card__head">
+        <div class="letter-card__who">
+          <span class="letter-card__label">a song for</span>
+          <span class="letter-card__to">${esc(d.to || 'you')}</span>
+        </div>
+        <span class="letter-card__mood">${mood.emoji} ${mood.label}</span>
+      </header>
+      <p class="letter-card__message">${esc(d.message || '…')}</p>
+      <div class="track">
+        <span class="vinyl vinyl--sm" aria-hidden="true"></span>
+        <span class="track__meta">
+          <span class="track__title">${esc(d.title || 'Untitled song')}</span>
+          ${d.artist ? `<span class="track__artist">${esc(d.artist)}</span>` : ''}
+        </span>
+        ${play}${link}
+      </div>
+      ${slot}
+      <footer class="letter-card__foot">
+        <span class="letter-card__from">from ${esc(d.from || 'a friend')}</span>
+        <span class="letter-card__stickers" aria-hidden="true">${stickers}</span>
+      </footer>
+    </article>`;
+}
+
+function playTrack(button) {
+  const card = button.closest('.letter-card');
+  const slot = card && card.querySelector('.player-slot');
+  const track = button.closest('.track');
+  if (!slot || !track) return;
+
+  let src = '';
+  let spotifyHeight = 0;
+
+  if (button.dataset.yt) {
+    src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(button.dataset.yt)}?autoplay=1&rel=0`;
+  } else if (button.dataset.spotify) {
+    const [kind, id] = button.dataset.spotify.split(':');
+    src = `https://open.spotify.com/embed/${encodeURIComponent(kind)}/${encodeURIComponent(id)}?utm_source=generator`;
+    spotifyHeight = kind === 'track' || kind === 'episode' ? 152 : 352;
+  }
+
+  if (!src) return;
+
+  track.hidden = true;
+  slot.hidden = false;
+  slot.innerHTML = spotifyHeight
+    ? `<div class="player player--spotify" style="--player-h:${spotifyHeight}px"><iframe src="${src}" title="Spotify player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`
+    : `<div class="player"><iframe src="${src}" title="Song player" allow="autoplay; encrypted-media; picture-in-picture; clipboard-write" allowfullscreen></iframe></div>`;
+  slot.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+/* ---------------------------- views ----------------------------- */
+
+function homeView() {
+  const samples = SAMPLE_LETTERS.slice(0, 3);
+  const shelf = SONGS.filter((_, i) => i % 3 === 0).slice(0, 10);
+
+  return `
+  <section class="hero">
+    <div class="hero__copy">
+      <p class="eyebrow">a tiny website for big feelings</p>
+      <h1>Some things are easier to say <span class="hand">with a song.</span></h1>
+      <p class="lede">Pick a track, write a few honest words, and TuneLetter folds them into a little letter you can send to someone. No account, no uploads, no fuss.</p>
+      <div class="hero__actions">
+        <a class="btn btn--primary" href="#/compose">Write a song letter</a>
+        <a class="btn btn--ghost" href="#/browse">Browse songs</a>
+      </div>
+      <p class="hero__note">Your letter travels inside the link you share.</p>
+    </div>
+    <div class="hero__art">
+      <span class="vinyl vinyl--xl hero__vinyl" aria-hidden="true"></span>
+      <div class="hero__card hero__card--back">${letterCardHTML(SAMPLE_LETTERS[1])}</div>
+      <div class="hero__card">${letterCardHTML(SAMPLE_LETTERS[0])}</div>
+    </div>
+  </section>
+
+  <section class="steps" aria-label="How it works">
+    <article class="step">
+      <span class="step__num">01</span>
+      <h3>Pick the song</h3>
+      <p>The one that says it better than you can. Search your own or steal an idea from the song shelf.</p>
+    </article>
+    <article class="step">
+      <span class="step__num">02</span>
+      <h3>Write the note</h3>
+      <p>A line, a paragraph, an inside joke. Handwritten energy, zero pressure.</p>
+    </article>
+    <article class="step">
+      <span class="step__num">03</span>
+      <h3>Send the link</h3>
+      <p>Your letter is packed into a link. Text it, post it, or read it out loud.</p>
+    </article>
+  </section>
+
+  <section class="samples">
+    <div class="section-head">
+      <h2>Letters people might send</h2>
+      <a href="#/compose">Start yours →</a>
+    </div>
+    <div class="sample-grid">
+      ${samples.map((sample, i) => `<div class="sample" style="--tilt:${i % 2 ? 1.6 : -1.4}deg">${letterCardHTML(sample)}</div>`).join('')}
+    </div>
+  </section>
+
+  <section class="shelf">
+    <div class="section-head">
+      <h2>A few songs to steal</h2>
+      <a href="#/browse">Browse the shelf →</a>
+    </div>
+    <div class="song-strip">
+      ${shelf.map((s) => `<a class="song-pill" href="#/compose?song=${encodeURIComponent(s.title)}&artist=${encodeURIComponent(s.artist)}&mood=${s.mood}"><span class="song-pill__dot" style="--mood:${moodById(s.mood).color}"></span>${esc(s.title)} <span>${esc(s.artist)}</span></a>`).join('')}
+    </div>
+  </section>
+
+  <section class="cta-band">
+    <div>
+      <h2>Someone on your mind right now?</h2>
+      <p>You already know the song. Send it.</p>
+    </div>
+    <a class="btn btn--primary" href="#/compose">Write a letter</a>
+    <span class="vinyl cta-band__vinyl" aria-hidden="true"></span>
+  </section>`;
+}
+
+function buildDraft(params) {
+  const hasParams = Boolean(params) && ['song', 'artist', 'mood', 'to'].some((k) => params.get(k));
+  const draft = hasParams ? {} : loadDraft();
+
+  if (params) {
+    if (params.get('to')) draft.to = params.get('to');
+    if (params.get('song')) draft.title = params.get('song');
+    if (params.get('artist')) draft.artist = params.get('artist');
+    if (params.get('mood')) draft.mood = params.get('mood');
+  }
+
+  draft.mood = draft.mood || 'love';
+  draft.stickers = Array.isArray(draft.stickers) ? draft.stickers.slice(0, MAX_STICKERS) : [];
+  return draft;
+}
+
+function composeView(params) {
+  const draft = buildDraft(params);
+
+  return `
+  <section class="page-head">
+    <p class="eyebrow">write a song letter</p>
+    <h1>Who&rsquo;s it for?</h1>
+    <p class="page-sub">Fill in the bits you know. The preview keeps up with you.</p>
+  </section>
+
+  <section class="compose">
+    <form class="compose__form" id="letter-form" novalidate>
+      <div class="field-row">
+        <div class="field">
+          <label for="f-to">To</label>
+          <input id="f-to" name="to" type="text" placeholder="Maya" maxlength="60" autocomplete="off" value="${esc(draft.to || '')}" />
+        </div>
+        <div class="field">
+          <label for="f-from">From</label>
+          <input id="f-from" name="from" type="text" placeholder="Nico" maxlength="60" autocomplete="off" value="${esc(draft.from || '')}" />
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="f-title">Song title</label>
+          <input id="f-title" name="title" type="text" placeholder="Space Song" maxlength="120" autocomplete="off" value="${esc(draft.title || '')}" />
+        </div>
+        <div class="field">
+          <label for="f-artist">Artist</label>
+          <input id="f-artist" name="artist" type="text" placeholder="Beach House" maxlength="120" autocomplete="off" value="${esc(draft.artist || '')}" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="f-link">Song link <span class="label-note">optional · YouTube or Spotify</span></label>
+        <input id="f-link" name="link" type="url" placeholder="https://open.spotify.com/track/... or https://youtu.be/..." maxlength="400" autocomplete="off" value="${esc(draft.link || '')}" />
+        <div class="field-foot">
+          <span class="label-note">Paste a link and the letter gets a player.</span>
+          <button class="text-link" type="button" id="find-spotify">Find it on Spotify ↗</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label id="mood-label">Mood</label>
+        <div class="chips" id="mood-chips" role="radiogroup" aria-labelledby="mood-label">
+          ${MOODS.map((m) => `<button type="button" class="chip ${draft.mood === m.id ? 'is-active' : ''}" data-mood="${m.id}" style="--mood:${m.color}" aria-pressed="${draft.mood === m.id}">${m.emoji} ${m.label}</button>`).join('')}
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="f-message">Your note</label>
+        <textarea id="f-message" name="message" rows="5" maxlength="600" placeholder="Say the thing you'd say if you weren't nervous…">${esc(draft.message || '')}</textarea>
+        <div class="field-foot"><span class="label-note">keep it honest, keep it short-ish</span><span id="char-count">0 / 600</span></div>
+      </div>
+
+      <div class="field">
+        <label id="sticker-label">Stickers <span class="label-note">up to four</span></label>
+        <div class="chips" id="sticker-chips" aria-labelledby="sticker-label">
+          ${STICKERS.map((s) => {
+            const on = draft.stickers.includes(s);
+            return `<button type="button" class="chip chip--sticker ${on ? 'is-active' : ''}" data-sticker="${s}" aria-pressed="${on}">${s}</button>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn--primary" type="submit">Create the letter</button>
+        <button class="btn btn--ghost" type="button" id="random-song">Surprise me with a song</button>
+      </div>
+      <p class="form-error" id="form-error" hidden></p>
+    </form>
+
+    <aside class="compose__preview" aria-label="Letter preview">
+      <span class="preview-label">Live preview</span>
+      <div id="preview-slot">${letterCardHTML(draft, { preview: true })}</div>
+      <p class="preview-note">Nothing leaves your browser.</p>
+    </aside>
+  </section>`;
+}
+
+function wireCompose(params) {
+  const form = $('#letter-form');
+  if (!form) return;
+
+  let draft = buildDraft(params);
+  const previewSlot = $('#preview-slot');
+  const charCount = $('#char-count');
+  const messageEl = form.elements.message;
+  const errorEl = $('#form-error');
+
+  const readForm = () => {
+    draft = {
+      ...draft,
+      to: form.elements.to.value.trim(),
+      from: form.elements.from.value.trim(),
+      title: form.elements.title.value.trim(),
+      artist: form.elements.artist.value.trim(),
+      link: form.elements.link.value.trim(),
+      message: messageEl.value
+    };
+    return draft;
+  };
+
+  const syncPreview = () => {
+    readForm();
+    saveDraft(draft);
+    previewSlot.innerHTML = letterCardHTML(draft, { preview: true });
+    charCount.textContent = `${messageEl.value.length} / 600`;
+  };
+
+  const setMoodChips = (mood) => {
+    $$('#mood-chips .chip').forEach((chip) => {
+      const on = chip.dataset.mood === mood;
+      chip.classList.toggle('is-active', on);
+      chip.setAttribute('aria-pressed', String(on));
+    });
+  };
+
+  form.addEventListener('input', syncPreview);
+  form.addEventListener('change', syncPreview);
+
+  $('#mood-chips').addEventListener('click', (event) => {
+    const chip = event.target.closest('[data-mood]');
+    if (!chip) return;
+    draft.mood = chip.dataset.mood;
+    setMoodChips(draft.mood);
+    syncPreview();
+  });
+
+  $('#sticker-chips').addEventListener('click', (event) => {
+    const chip = event.target.closest('[data-sticker]');
+    if (!chip) return;
+    const sticker = chip.dataset.sticker;
+    const index = draft.stickers.indexOf(sticker);
+    if (index >= 0) {
+      draft.stickers.splice(index, 1);
+    } else if (draft.stickers.length >= MAX_STICKERS) {
+      toast('Four stickers is plenty.');
+      return;
+    } else {
+      draft.stickers.push(sticker);
+    }
+    const on = draft.stickers.includes(sticker);
+    chip.classList.toggle('is-active', on);
+    chip.setAttribute('aria-pressed', String(on));
+    syncPreview();
+  });
+
+  $('#find-spotify').addEventListener('click', () => {
+    const query = [form.elements.title.value.trim(), form.elements.artist.value.trim()].filter(Boolean).join(' ');
+    if (!query) {
+      toast('Type a song title first.');
+      form.elements.title.focus();
+      return;
+    }
+    window.open(`https://open.spotify.com/search/${encodeURIComponent(query)}`, '_blank', 'noopener');
+  });
+
+  $('#random-song').addEventListener('click', () => {
+    const song = SONGS[Math.floor(Math.random() * SONGS.length)];
+    form.elements.title.value = song.title;
+    form.elements.artist.value = song.artist;
+    draft.mood = song.mood;
+    setMoodChips(draft.mood);
+    syncPreview();
+    toast(`Try this one: ${song.title}`);
+  });
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    readForm();
+
+    const fail = (message) => {
+      errorEl.textContent = message;
+      errorEl.hidden = false;
+      errorEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    };
+
+    if (!draft.title) return fail('Pick a song first — even just the title.');
+    if (!draft.message.trim()) return fail('Write a few words. It does not have to be perfect.');
+    if (draft.link) {
+      try {
+        new URL(draft.link);
+      } catch (_) {
+        return fail('That song link looks incomplete. Full links only, or leave it empty.');
+      }
+    }
+
+    errorEl.hidden = true;
+    const letter = { ...draft, id: newId(), createdAt: Date.now() };
+    addToHistory(letter);
+    clearDraft();
+    location.hash = `#/letter?d=${encodeLetter(letter)}`;
+  });
+
+  syncPreview();
+}
+
+function letterView(params) {
+  const encoded = params.get('d');
+  const data = encoded ? decodeLetter(encoded) : null;
+
+  if (!data) {
+    return `
+    <section class="empty-state">
+      <span class="empty-state__art" aria-hidden="true">💌</span>
+      <h1>This letter got lost in the mail.</h1>
+      <p>The link is missing a piece, or it was never finished. No worries — a new one takes a minute.</p>
+      <a class="btn btn--primary" href="#/compose">Write a letter</a>
+    </section>`;
+  }
+
+  const created = data.createdAt ? new Date(data.createdAt) : null;
+  const sealed = created && !Number.isNaN(created.getTime())
+    ? `sealed ${created.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })} · `
+    : '';
+
+  return `
+  <section class="letter-view">
+    <p class="eyebrow center">a song letter</p>
+    ${letterCardHTML(data)}
+    <div class="letter-actions">
+      <button class="btn btn--primary" type="button" id="copy-link">Copy letter link</button>
+      <a class="btn btn--ghost" href="#/compose?to=${encodeURIComponent(data.from || '')}">Write one back</a>
+    </div>
+    <p class="letter-meta">${sealed}kept entirely inside this link</p>
+  </section>`;
+}
+
+function browseView(params) {
+  const mood = params.get('mood') || 'all';
+  const list = SONGS.filter((song) => mood === 'all' || song.mood === mood);
+
+  return `
+  <section class="page-head">
+    <p class="eyebrow">the song shelf</p>
+    <h1>Songs that say it for you</h1>
+    <p class="page-sub">Steal one. No lyrics, no judgment, just a starting point.</p>
+  </section>
+
+  <div class="browse-filters">
+    <a class="chip ${mood === 'all' ? 'is-active' : ''}" href="#/browse">all</a>
+    ${MOODS.map((m) => `<a class="chip ${mood === m.id ? 'is-active' : ''}" href="#/browse?mood=${m.id}">${m.emoji} ${m.label}</a>`).join('')}
+  </div>
+
+  <div class="song-grid">
+    ${list.map((song) => {
+      const m = moodById(song.mood);
+      return `
+      <article class="song-card" style="--mood:${m.color}">
+        <span class="song-card__mood">${m.emoji} ${m.label}</span>
+        <h3>${esc(song.title)}</h3>
+        <p>${esc(song.artist)}</p>
+        <a class="btn btn--small btn--ghost" href="#/compose?song=${encodeURIComponent(song.title)}&artist=${encodeURIComponent(song.artist)}&mood=${song.mood}">Use this song</a>
+      </article>`;
+    }).join('')}
+  </div>`;
+}
+
+function historyView() {
+  const entries = loadHistory();
+
+  const body = entries.length
+    ? `<div class="history-list">
+        ${entries.map((entry) => {
+          const m = moodById(entry.mood);
+          const date = new Date(entry.createdAt || Date.now()).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+          return `
+          <article class="history-item">
+            <div class="history-item__main">
+              <span class="history-item__song">${esc(entry.title)} <em>${esc(entry.artist || '')}</em></span>
+              <span class="history-item__meta">to ${esc(entry.to || 'someone')} · ${date} · ${m.emoji} ${m.label}</span>
+            </div>
+            <div class="history-item__actions">
+              <a class="btn btn--small btn--primary" href="#/letter?d=${encodeLetter(entry)}">Open</a>
+              <button class="btn btn--small btn--ghost" type="button" data-delete="${esc(entry.id || '')}">Delete</button>
+            </div>
+          </article>`;
+        }).join('')}
+      </div>
+      <div class="history-foot"><button class="btn btn--ghost" id="clear-history" type="button">Clear all letters</button></div>`
+    : `<div class="empty-state empty-state--small">
+        <span class="empty-state__art" aria-hidden="true">💌</span>
+        <h2>No letters yet</h2>
+        <p>The ones you write will wait here, in this browser.</p>
+        <a class="btn btn--primary" href="#/compose">Write your first</a>
+      </div>`;
+
+  return `
+  <section class="page-head">
+    <p class="eyebrow">your letters</p>
+    <h1>Written and waiting</h1>
+    <p class="page-sub">Saved in this browser only. Clearing your data clears these too.</p>
+  </section>
+  ${body}`;
+}
+
+function aboutView() {
+  return `
+  <section class="page-head">
+    <p class="eyebrow">about</p>
+    <h1>A tiny post office for feelings</h1>
+    <p class="page-sub">Built for the moment a song says it better than you can.</p>
+  </section>
+
+  <div class="prose">
+    <p>TuneLetter is a small, quiet website with one job: help you send a song to someone with a few words attached. No feed, no likes, no profile. You pick a track, write the note, and hand over a link.</p>
+
+    <h2>How the links work</h2>
+    <p>Everything you type is packed into the link itself. That is why a letter can be opened by anyone, anywhere, without an account. It also means the link <em>is</em> the letter: lose it and the letter is gone. Long notes make long links, so send them somewhere that does not mind.</p>
+
+    <h2>Nothing is uploaded</h2>
+    <p>There is no server keeping your letters. Drafts and a short history live in your browser's local storage, and you can delete them any time from <a href="#/history">Your letters</a>. Links are encoded, not encrypted: treat them like a postcard, not a vault.</p>
+
+    <h2>About the songs</h2>
+    <p>The shelf is just a nudge. Song titles and artists belong to the people who made them, and TuneLetter does not host any music. If you paste a YouTube or Spotify link, the player belongs to them and only loads after you press play.</p>
+
+    <h2>Make it yours</h2>
+    <p>This is a static site: a few files, no build step, no dependencies. Change the colors, add your own songs, or rename it. The whole thing is meant to feel like a note passed in class.</p>
+  </div>`;
+}
+
+function notFoundView() {
+  return `
+  <section class="empty-state">
+    <span class="empty-state__art" aria-hidden="true">🎧</span>
+    <h1>This track skipped.</h1>
+    <p>The page you wanted is not here. Maybe it was a mixtape that got re-shelved.</p>
+    <a class="btn btn--primary" href="#/">Back to the start</a>
+  </section>`;
+}
+
+/* --------------------------- routing ---------------------------- */
+
+const ROUTES = {
+  '/': homeView,
+  '/compose': composeView,
+  '/letter': letterView,
+  '/browse': browseView,
+  '/history': historyView,
+  '/about': aboutView
+};
+
+const TITLES = {
+  '/': 'TuneLetter · send a song, say what you feel',
+  '/compose': 'Write a song letter · TuneLetter',
+  '/letter': 'A song letter · TuneLetter',
+  '/browse': 'The song shelf · TuneLetter',
+  '/history': 'Your letters · TuneLetter',
+  '/about': 'About · TuneLetter'
+};
+
+function parseRoute() {
+  const raw = location.hash.replace(/^#/, '') || '/';
+  const [path, query] = raw.split('?');
+  return { path: path || '/', params: new URLSearchParams(query || '') };
+}
+
+function render() {
+  const { path, params } = parseRoute();
+  const view = ROUTES[path] || notFoundView;
+
+  const viewEl = $('#view');
+  viewEl.innerHTML = view(params);
+
+  $$('.nav a').forEach((link) => {
+    link.classList.toggle('is-active', link.dataset.nav === path);
+  });
+
+  document.title = TITLES[path] || 'TuneLetter';
+  window.scrollTo(0, 0);
+
+  if (path === '/compose') wireCompose(params);
+}
+
+/* ----------------------------- init ----------------------------- */
+
+function init() {
+  const header = $('#site-header');
+  const yearEl = $('#year');
+
+  if (yearEl) yearEl.textContent = String(new Date().getFullYear());
+
+  window.addEventListener('hashchange', render);
+
+  window.addEventListener('scroll', () => {
+    if (header) header.classList.toggle('is-scrolled', window.scrollY > 8);
+  }, { passive: true });
+
+  document.addEventListener('click', async (event) => {
+    const play = event.target.closest('.track__play');
+    if (play) {
+      playTrack(play);
+      return;
+    }
+
+    const copy = event.target.closest('#copy-link');
+    if (copy) {
+      const ok = await copyText(location.href);
+      toast(ok ? 'Letter link copied' : 'Copy failed — select the address bar instead');
+      if (ok) {
+        const label = copy.textContent;
+        copy.textContent = 'Copied!';
+        setTimeout(() => { copy.textContent = label; }, 1600);
+      }
+      return;
+    }
+
+    const del = event.target.closest('[data-delete]');
+    if (del) {
+      deleteFromHistory(del.dataset.delete);
+      render();
+      return;
+    }
+
+    const clear = event.target.closest('#clear-history');
+    if (clear) {
+      if (window.confirm('Clear every saved letter?')) {
+        saveHistory([]);
+        render();
+      }
+    }
+  });
+
+  render();
+}
+
+init();
