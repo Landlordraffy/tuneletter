@@ -809,7 +809,7 @@ function spotifyPanelHTML() {
           <input id="spotify-client-id" type="text" placeholder="Spotify Client ID" autocomplete="off" spellcheck="false" />
           <button type="button" class="btn btn--small" id="spotify-save-client">Save</button>
         </div>
-        <p class="label-note">Add this redirect URI in your Spotify app settings: <code>${esc(spotifyRedirectUri())}</code> <button type="button" class="text-link" id="spotify-copy-redirect">copy</button></p>
+        <p class="label-note">Add this redirect URI in your Spotify app settings: <code>${esc(spotifyRedirectUri())}</code> <button type="button" class="text-link" id="spotify-copy-redirect">copy</button> &middot; <a class="text-link" href="#/tutorial">step-by-step guide</a></p>
       </div>`;
   } else {
     body = `
@@ -1697,6 +1697,42 @@ function historyView() {
   ${body}`;
 }
 
+function tutorialView() {
+  const site = 'https://tuneletter.netlify.app/';
+  const fbCaption = `Send a song with a letter 📀💌 TuneLetter turns a song and a few honest words into one link you can text or post. No account needed. Pick a song, write the note, send the link: ${site}`;
+
+  return `
+  <section class="page-head">
+    <p class="eyebrow">tutorials</p>
+    <h1>How to do the fiddly bits</h1>
+    <p class="page-sub">Short, numbered, no screenshots required.</p>
+  </section>
+
+  <div class="prose">
+    <h2>Connect your own Spotify app (the Client ID)</h2>
+    <p>You only need this if you want to log in with Spotify. The site already works without it.</p>
+    <ol class="tutorial-steps">
+      <li>Open <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer">developer.spotify.com/dashboard ↗</a> and log in with your Spotify account.</li>
+      <li>Click <strong>Create app</strong>.</li>
+      <li>Give it any name (like <em>My TuneLetter</em>) and a one-line description.</li>
+      <li>For <strong>Website</strong>, paste <code>${esc(site)}</code>.</li>
+      <li>For <strong>Redirect URI</strong>, paste exactly this and press Add: <code id="tutorial-redirect">${esc(spotifyRedirectUri())}</code> <button type="button" class="text-link" data-copy-target="#tutorial-redirect">copy</button><br />Spotify refuses <code>localhost</code> addresses, so use the live site address.</li>
+      <li>Tick the box that says you agree to the Developer Terms, then <strong>Save</strong>.</li>
+      <li>Open the new app → <strong>Settings</strong> → copy the <strong>Client ID</strong>. (Not the Client Secret &mdash; that one stays private.)</li>
+      <li>Back on TuneLetter: <a href="#/compose">composer</a> → <em>Use my own Spotify app</em> → paste the Client ID → <strong>Save</strong> → <strong>Log in with Spotify</strong>.</li>
+    </ol>
+    <p>Spotify apps start on the Personal tier: the owner plus up to five people added under <strong>User Management</strong> can use it. If Spotify says &ldquo;client_id: Invalid&rdquo;, the pasted ID is wrong or the app was deleted.</p>
+
+    <h2>Share it on Facebook</h2>
+    <p>A ready-made post. Copy it and paste it into Facebook, or share the site link directly:</p>
+    <blockquote class="tutorial-caption" id="fb-caption">${esc(fbCaption)}</blockquote>
+    <p class="tutorial-actions">
+      <button type="button" class="btn btn--small btn--ghost" data-copy-target="#fb-caption">Copy the post</button>
+      <a class="btn btn--small" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(site)}" target="_blank" rel="noopener noreferrer">Share on Facebook ↗</a>
+    </p>
+  </div>`;
+}
+
 function aboutView() {
   return `
   <section class="page-head">
@@ -1745,7 +1781,8 @@ const ROUTES = {
   '/spotify': spotifyView,
   '/world': worldView,
   '/history': historyView,
-  '/about': aboutView
+  '/about': aboutView,
+  '/tutorial': tutorialView
 };
 
 const TITLES = {
@@ -1756,7 +1793,8 @@ const TITLES = {
   '/spotify': 'Spotify music · TuneLetter',
   '/world': 'Letters from everywhere · TuneLetter',
   '/history': 'Your letters · TuneLetter',
-  '/about': 'About · TuneLetter'
+  '/about': 'About · TuneLetter',
+  '/tutorial': 'Tutorials · TuneLetter'
 };
 
 function parseRoute() {
@@ -1871,6 +1909,14 @@ function init() {
         copy.textContent = 'Copied!';
         setTimeout(() => { copy.textContent = label; }, 1600);
       }
+      return;
+    }
+
+    const copyTarget = event.target.closest('[data-copy-target]');
+    if (copyTarget) {
+      const source = $(copyTarget.dataset.copyTarget);
+      const ok = await copyText(source ? source.textContent.trim() : '');
+      toast(ok ? 'Copied' : 'Copy failed');
       return;
     }
 

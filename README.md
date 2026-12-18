@@ -82,7 +82,9 @@ Client ID (`3b267d261a3248d0b42e757cafd821de` in `public/app.js`, public by
 design), so visitors just press "Log in with Spotify".
 
 - To use a different Spotify app, press "Use my own Spotify app" in the
-  composer and paste its Client ID. It stays in your browser.
+  composer and paste its Client ID. It stays in your browser. The in-app
+  tutorial at `#/tutorial` (also linked from the composer) walks through
+  creating the app step by step.
 - The registered Redirect URI is `https://tuneletter.netlify.app/`. Login only
   works from that address until you add your own (Spotify refuses insecure
   redirect URIs, so `http://localhost` may be rejected).
