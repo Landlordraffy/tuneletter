@@ -468,7 +468,11 @@ async function spotifyApi(path, retry = true) {
   if (res.status === 401 && retry && (await spotifyRefresh())) {
     return spotifyApi(path, false);
   }
-  if (!res.ok) throw new Error(`Spotify API error ${res.status}`);
+  if (!res.ok) {
+    const error = new Error(`Spotify API error ${res.status}`);
+    error.status = res.status;
+    throw error;
+  }
   return res.json();
 }
 
@@ -1146,7 +1150,7 @@ function wireCompose(params) {
       }).join('');
     } catch (error) {
       if (!list.isConnected) return;
-      list.innerHTML = `<li class="label-note">Could not load your Spotify music. ${esc(error.message || '')}</li>`;
+      list.innerHTML = spotifyErrorHTML(error);
     }
   }
 
@@ -1366,6 +1370,17 @@ function browseView(params) {
 
 /* ---------------------- spotify browse ---------------------- */
 
+function spotifyErrorHTML(error) {
+  if (error && (error.status === 403 || error.status === 401)) {
+    return `<li class="label-note spotify-note">
+      Spotify is not letting this account in yet (error ${esc(String(error.status))}). TuneLetter&rsquo;s Spotify app is still in development mode, so only accounts added to it by its owner can read a library.
+      <br /><a class="text-link" href="https://open.spotify.com/collection/tracks" target="_blank" rel="noopener noreferrer">Open your library on Spotify ↗</a>
+      <br />Or make your own free Spotify app and paste its Client ID under &ldquo;Use my own Spotify app&rdquo; in the composer. Searching and previewing still work here.
+    </li>`;
+  }
+  return `<li class="label-note">Could not load that from Spotify. ${esc(error.message || '')}</li>`;
+}
+
 function spotifyView() {
   const tokens = loadSpotifyTokens();
 
@@ -1441,7 +1456,7 @@ async function wireSpotifyView() {
     try {
       results.innerHTML = await load();
     } catch (error) {
-      results.innerHTML = `<li class="label-note">Could not load that from Spotify. ${esc(error.message || '')}</li>`;
+      results.innerHTML = spotifyErrorHTML(error);
     }
   };
 
