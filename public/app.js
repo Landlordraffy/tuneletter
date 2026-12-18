@@ -276,6 +276,40 @@ function deleteFromHistory(id) {
   saveHistory(loadHistory().filter((item) => item.id !== id));
 }
 
+/* -------------------------- cloud letters ------------------------ */
+
+const CLOUD_API = '/api/letters';
+const CLOUD_DAYS = 30;
+
+async function cloudSave(letter) {
+  const res = await fetch(CLOUD_API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(letter)
+  });
+  if (!res.ok) throw new Error(`cloud save failed (${res.status})`);
+  const data = await res.json();
+  if (!data || !data.id) throw new Error('cloud save returned nothing');
+  return data;
+}
+
+async function cloudLoad(id) {
+  let res;
+  try {
+    res = await fetch(`${CLOUD_API}?id=${encodeURIComponent(id)}`);
+  } catch (_) {
+    return { error: true };
+  }
+  if (res.status === 404 || res.status === 410) return { missing: true };
+  if (!res.ok) return { error: true };
+  try {
+    const data = await res.json();
+    return data && data.letter ? data : { error: true };
+  } catch (_) {
+    return { error: true };
+  }
+}
+
 /* ------------------------- spotify login ------------------------ */
 
 const SPOTIFY_API = 'https://api.spotify.com/v1';
@@ -587,12 +621,12 @@ function homeView() {
     <div class="hero__copy">
       <p class="eyebrow">a tiny website for big feelings</p>
       <h1>Some things are easier to say <span class="hand">with a song.</span></h1>
-      <p class="lede">Pick a track, write a few honest words, and TuneLetter folds them into a little letter you can send to someone. No account, no uploads, no fuss.</p>
+      <p class="lede">Pick a song, write a few honest words, and TuneLetter turns them into a little letter you can send to someone. No account, no fuss.</p>
       <div class="hero__actions">
         <a class="btn btn--primary" href="#/compose">Write a song letter</a>
         <a class="btn btn--ghost" href="#/browse">Browse songs</a>
       </div>
-      <p class="hero__note">Your letter travels inside the link you share.</p>
+      <p class="hero__note">Your letter is kept in the cloud for 30 days and shared with one link.</p>
     </div>
     <div class="hero__art">
       <span class="vinyl vinyl--xl hero__vinyl" aria-hidden="true"></span>
@@ -615,7 +649,7 @@ function homeView() {
     <article class="step">
       <span class="step__num">03</span>
       <h3>Send the link</h3>
-      <p>Your letter is packed into a link. Text it, post it, or read it out loud.</p>
+      <p>Your letter is saved for 30 days and packed into one link. Text it, post it, or read it out loud.</p>
     </article>
   </section>
 
@@ -808,7 +842,7 @@ function composeView(params) {
     <aside class="compose__preview" aria-label="Letter preview">
       <span class="preview-label">Live preview</span>
       <div id="preview-slot">${letterCardHTML(draft, { preview: true })}</div>
-      <p class="preview-note">Nothing leaves your browser.</p>
+      <p class="preview-note">Saved to the cloud only when you press Create.</p>
     </aside>
   </section>`;
 }
@@ -1051,7 +1085,7 @@ function wireCompose(params) {
     toast(`Try this one: ${song.title}`);
   });
 
-  form.addEventListener('submit', (event) => {
+  form.addEventListener('submit', async (event) => {
     event.preventDefault();
     readForm();
 
@@ -1072,34 +1106,58 @@ function wireCompose(params) {
     }
 
     errorEl.hidden = true;
-    const letter = { ...draft, id: newId(), createdAt: Date.now() };
-    addToHistory(letter);
+
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn && submitBtn.disabled) return;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving…';
+    }
+
+    const localLetter = { ...draft, createdAt: Date.now() };
+    let saved = null;
+    try {
+      saved = await cloudSave(localLetter);
+    } catch (_) {
+      saved = null;
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Create the letter';
+    }
+
     clearDraft();
-    location.hash = `#/letter?d=${encodeLetter(letter)}`;
+
+    if (saved && saved.id) {
+      const letter = {
+        ...draft,
+        id: saved.id,
+        cloudId: saved.id,
+        createdAt: saved.createdAt || localLetter.createdAt,
+        expiresAt: saved.expiresAt
+      };
+      addToHistory(letter);
+      location.hash = `#/letter?id=${encodeURIComponent(saved.id)}`;
+    } else {
+      const letter = { ...localLetter, id: newId() };
+      addToHistory(letter);
+      toast('Cloud is out of reach — letter packed into the link instead.');
+      location.hash = `#/letter?d=${encodeLetter(letter)}`;
+    }
   });
 
   syncPreview();
 }
 
-function letterView(params) {
-  const encoded = params.get('d');
-  const data = encoded ? decodeLetter(encoded) : null;
-
-  if (!data) {
-    return `
-    <section class="empty-state">
-      <span class="empty-state__art" aria-hidden="true">💌</span>
-      <h1>This letter got lost in the mail.</h1>
-      <p>The link is missing a piece, or it was never finished. No worries — a new one takes a minute.</p>
-      <a class="btn btn--primary" href="#/compose">Write a letter</a>
-    </section>`;
-  }
-
+function sealedMeta(data) {
   const created = data.createdAt ? new Date(data.createdAt) : null;
-  const sealed = created && !Number.isNaN(created.getTime())
+  return created && !Number.isNaN(created.getTime())
     ? `sealed ${created.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })} · `
     : '';
+}
 
+function letterViewHTML(data, metaText) {
   return `
   <section class="letter-view">
     <p class="eyebrow center">a song letter</p>
@@ -1108,8 +1166,81 @@ function letterView(params) {
       <button class="btn btn--primary" type="button" id="copy-link">Copy letter link</button>
       <a class="btn btn--ghost" href="#/compose?to=${encodeURIComponent(data.from || '')}">Write one back</a>
     </div>
-    <p class="letter-meta">${sealed}kept entirely inside this link</p>
+    <p class="letter-meta">${metaText}</p>
   </section>`;
+}
+
+function lostLetterHTML(title, text) {
+  return `
+    <section class="empty-state">
+      <span class="empty-state__art" aria-hidden="true">💌</span>
+      <h1>${title}</h1>
+      <p>${text}</p>
+      <a class="btn btn--primary" href="#/compose">Write a letter</a>
+    </section>`;
+}
+
+function letterView(params) {
+  const cloudId = params.get('id');
+  if (cloudId && /^[A-Za-z0-9_-]{4,40}$/.test(cloudId)) {
+    return `
+    <section class="letter-view" id="cloud-letter">
+      <p class="eyebrow center">a song letter</p>
+      <div class="empty-state empty-state--small">
+        <span class="empty-state__art" aria-hidden="true">💌</span>
+        <h2>Opening your letter&hellip;</h2>
+      </div>
+    </section>`;
+  }
+
+  const encoded = params.get('d');
+  const data = encoded ? decodeLetter(encoded) : null;
+
+  if (!data) {
+    return lostLetterHTML(
+      'This letter got lost in the mail.',
+      'The link is missing a piece, or it was never finished. No worries — a new one takes a minute.'
+    );
+  }
+
+  return letterViewHTML(data, `${sealedMeta(data)}kept entirely inside this link`);
+}
+
+async function wireLetter(params) {
+  const holder = $('#cloud-letter');
+  if (!holder) return;
+
+  const result = await cloudLoad(params.get('id') || '');
+  if (!document.body.contains(holder)) return;
+
+  if (result.error) {
+    holder.innerHTML = `
+      <p class="eyebrow center">a song letter</p>
+      <div class="empty-state empty-state--small">
+        <span class="empty-state__art" aria-hidden="true">📡</span>
+        <h2>Could not reach the letter shelf</h2>
+        <p>Check your connection and try again.</p>
+        <button class="btn btn--primary" type="button" id="retry-letter">Try again</button>
+      </div>`;
+    const retry = $('#retry-letter');
+    if (retry) retry.addEventListener('click', () => wireLetter(params));
+    return;
+  }
+
+  if (result.missing) {
+    holder.outerHTML = lostLetterHTML(
+      'This letter has faded away.',
+      'Letters stay saved for 30 days, then they are gone. This one is past its date, or the link has a typo. You can always write a new one.'
+    );
+    return;
+  }
+
+  const data = result.letter;
+  const expires = data.expiresAt ? new Date(data.expiresAt) : null;
+  const until = expires && !Number.isNaN(expires.getTime())
+    ? `saved in the cloud until ${expires.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}`
+    : 'saved in the cloud for 30 days';
+  holder.outerHTML = letterViewHTML(data, `${sealedMeta(data)}${until}`);
 }
 
 function browseView(params) {
@@ -1161,7 +1292,7 @@ function historyView() {
               <span class="history-item__meta">to ${esc(entry.to || 'someone')} · ${date} · ${m.emoji} ${m.label}</span>
             </div>
             <div class="history-item__actions">
-              <a class="btn btn--small btn--primary" href="#/letter?d=${encodeLetter(entry)}">Open</a>
+              <a class="btn btn--small btn--primary" href="${entry.cloudId ? `#/letter?id=${encodeURIComponent(entry.cloudId)}` : `#/letter?d=${encodeLetter(entry)}`}">Open</a>
               <button class="btn btn--small btn--ghost" type="button" data-delete="${esc(entry.id || '')}">Delete</button>
             </div>
           </article>`;
@@ -1196,16 +1327,16 @@ function aboutView() {
     <p>TuneLetter is a small, quiet website with one job: help you send a song to someone with a few words attached. No feed, no likes, no profile. You pick a track, write the note, and hand over a link.</p>
 
     <h2>How the links work</h2>
-    <p>Everything you type is packed into the link itself. That is why a letter can be opened by anyone, anywhere, without an account. It also means the link <em>is</em> the letter: lose it and the letter is gone. Long notes make long links, so send them somewhere that does not mind.</p>
+    <p>When you finish a letter, TuneLetter saves it in the cloud and hands you a short link like <code>tuneletter.netlify.app/#/letter?id=…</code>. Anyone with that link can open the letter on any device, and it stays live for <strong>30 days</strong>, then it is deleted automatically. No account needed. If the cloud cannot be reached (say, you opened the page straight from a file), the letter is folded into the link itself instead so it still works.</p>
 
-    <h2>Nothing is uploaded</h2>
-    <p>There is no server keeping your letters. Drafts and a short history live in your browser's local storage, and you can delete them any time from <a href="#/history">Your letters</a>. Links are encoded, not encrypted: treat them like a postcard, not a vault.</p>
+    <h2>What is stored where</h2>
+    <p>Drafts and your list of sent letters live only in your browser's local storage, and you can delete them any time from <a href="#/history">Your letters</a>. Letters you send sit on our cloud shelf (Netlify Blobs) for 30 days and then disappear. Keep in mind that anyone who has a letter's link can read it, so treat it like a postcard, not a vault.</p>
 
     <h2>About the songs</h2>
     <p>The shelf comes pre-paired with YouTube players, so you can pick a song and send it without hunting for a link. Song titles and artists belong to the people who made them, and TuneLetter does not host any music: the players belong to YouTube and Spotify, and only load after you press play. Prefer a different version? Type any song and paste a YouTube or Spotify link instead.</p>
 
     <h2>Make it yours</h2>
-    <p>This is a static site: a few files, no build step, no dependencies. Change the colors, add your own songs, or rename it. The whole thing is meant to feel like a note passed in class.</p>
+    <p>TuneLetter is a small static site plus one tiny cloud function. Change the colors, edit the song shelf, or rename it. The whole thing is meant to feel like a note passed in class.</p>
   </div>`;
 }
 
@@ -1260,6 +1391,7 @@ function render() {
   window.scrollTo(0, 0);
 
   if (path === '/compose') wireCompose(params);
+  if (path === '/letter') wireLetter(params);
 }
 
 /* ----------------------------- init ----------------------------- */

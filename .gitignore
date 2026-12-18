@@ -1,2 +1,5 @@
 # Local Netlify folder
 .netlify
+
+# Dependencies (installed by Netlify / npm)
+node_modules

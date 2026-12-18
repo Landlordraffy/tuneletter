@@ -15,8 +15,12 @@ written and designed from scratch here. No copied text, code, or assets.
   for a link. Search the shelf in the composer and click a song; the player is
   attached automatically. "Surprise me" picks one at random, link included.
 - **Live preview** of the letter card while you type.
-- **Share by link**: the whole letter is base64url-encoded into the URL, so it
-  opens anywhere with no server or account.
+- **Share by link**: finishing a letter saves it in the cloud (Netlify Blobs)
+  and gives you a short link like
+  `tuneletter.netlify.app/#/letter?id=…`. It opens on any device for **30
+  days**, then it is deleted automatically (both on read and by a daily
+  cleanup function). If the cloud cannot be reached, the letter is base64url
+  encoded into the link itself instead, so nothing gets lost.
 - **Your own version**: a collapsible "type a different song / paste your own
   link" section still accepts any title, artist, and YouTube or Spotify link
   (lazy players load only after pressing play; the composer has a "Find it on
@@ -28,13 +32,30 @@ written and designed from scratch here. No copied text, code, or assets.
 
 ## Run it
 
-Just open `index.html` in a browser. Or serve the folder:
+The site is static files in `public/` plus one Netlify Function in
+`netlify/functions/`. On Netlify everything works out of the box
+(`netlify deploy --prod`). To preview the static site locally:
 
 ```sh
-npx serve tuneletter
+npx serve tuneletter/public
 # or
-python -m http.server 8000 --directory tuneletter
+python -m http.server 8000 --directory tuneletter/public
 ```
+
+To test the cloud letters locally, use `netlify dev` from `tuneletter/`
+(needs `npm install` first). Opening `public/index.html` straight from disk
+still works; letters just fall back to link-embedded mode.
+
+## Cloud letters (30 days)
+
+- `POST /api/letters` (JSON letter) stores it in the `tuneletter-letters` Blobs
+  store with `expiresAt = now + 30 days` and returns `{ id, expiresAt, letter }`.
+- `GET /api/letters?id=…` returns the letter, `404` if unknown, `410` if it
+  has expired (expired letters are deleted on sight).
+- `netlify/functions/cleanup.mjs` runs daily at 03:00 UTC and deletes any
+  letter past its expiry date.
+- Letters live at `#/letter?id=<12-char id>`; old `#/letter?d=<base64>` links
+  keep working.
 
 ## Spotify login (optional)
 
@@ -58,14 +79,19 @@ the dashboard) log in.
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | Shell, header, footer |
-| `styles.css` | All the paper-and-vinyl styling |
-| `app.js` | Data, letter encoding, views, hash router |
+| `public/index.html` | Shell, header, footer |
+| `public/styles.css` | All the paper-and-vinyl styling |
+| `public/app.js` | Data, letter encoding, views, hash router |
+| `netlify/functions/letters.mjs` | Save / fetch cloud letters (`/api/letters`) |
+| `netlify/functions/cleanup.mjs` | Daily sweep that deletes expired letters |
+| `netlify.toml` | Publish dir, functions dir, security headers |
 
 ## Notes
 
-- No build step, no dependencies, no tracking.
-- Letters are encoded, not encrypted. Don't put secrets in a link.
+- No build step, no tracking. The only backend is the small Blobs-backed
+  function that holds letters for 30 days.
+- Anyone with a letter's link can read it, and cloud letters stay live for 30
+  days. Don't put secrets in a letter.
 - Song titles and artists are credited to their creators; no lyrics or audio are
   included. The YouTube player is loaded from `youtube-nocookie.com` and the
   Spotify player from `open.spotify.com/embed`, only when the recipient presses
