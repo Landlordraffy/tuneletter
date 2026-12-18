@@ -464,6 +464,18 @@ async function spotifyApi(path, retry = true) {
   return res.json();
 }
 
+const spotifyArtists = (track) => (track.artists || []).map((a) => a.name).join(', ');
+
+async function spotifySearchTrack(title, artist) {
+  const query = [title, artist].filter(Boolean).join(' ');
+  const data = await spotifyApi(`/search?type=track&limit=1&q=${encodeURIComponent(query)}`);
+  return (data.tracks && data.tracks.items && data.tracks.items[0]) || null;
+}
+
+function spotifyPlayerHTML(trackId) {
+  return `<div class="player player--spotify" style="--player-h:152px"><iframe src="https://open.spotify.com/embed/track/${encodeURIComponent(trackId)}?utm_source=generator" title="Spotify player" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe></div>`;
+}
+
 async function handleSpotifyRedirect() {
   const params = new URLSearchParams(location.search);
   const code = params.get('code');
@@ -684,13 +696,14 @@ function homeView() {
 }
 
 function buildDraft(params) {
-  const hasParams = Boolean(params) && ['song', 'artist', 'mood', 'to'].some((k) => params.get(k));
+  const hasParams = Boolean(params) && ['song', 'artist', 'mood', 'to', 'link'].some((k) => params.get(k));
   const draft = hasParams ? {} : loadDraft();
 
   if (params) {
     if (params.get('to')) draft.to = params.get('to');
     if (params.get('song')) draft.title = params.get('song');
     if (params.get('artist')) draft.artist = params.get('artist');
+    if (params.get('link')) draft.link = params.get('link');
     if (params.get('mood')) draft.mood = params.get('mood');
   }
 
@@ -743,6 +756,7 @@ function spotifyPanelHTML() {
     body = `
       <div class="spotify-connect">
         <span class="label-note" id="spotify-who">Connected to Spotify</span>
+        <a class="text-link" href="#/spotify">Browse Spotify music</a>
         <button type="button" class="text-link" id="spotify-logout">Log out</button>
       </div>
       <ul class="spotify-tracks" id="spotify-tracks"><li class="label-note">Loading your music&hellip;</li></ul>`;
@@ -887,7 +901,10 @@ function wireCompose(params) {
     songOptions.innerHTML = list.map((s) => {
       const m = moodById(s.mood);
       const on = s.title.toLowerCase() === current;
-      return `<li><button type="button" class="song-option ${on ? 'is-active' : ''}" role="option" aria-selected="${on}" data-title="${esc(s.title)}" data-artist="${esc(s.artist)}" data-link="${esc(songLink(s))}"><span class="song-option__dot" style="--mood:${m.color}"></span><span class="song-option__text"><strong>${esc(s.title)}</strong><span>${esc(s.artist)}</span></span><span class="song-option__mood" title="${esc(m.label)}">${m.emoji}</span></button></li>`;
+      return `<li class="song-option-row">
+        <button type="button" class="song-option ${on ? 'is-active' : ''}" role="option" aria-selected="${on}" data-title="${esc(s.title)}" data-artist="${esc(s.artist)}" data-link="${esc(songLink(s))}"><span class="song-option__dot" style="--mood:${m.color}"></span><span class="song-option__text"><strong>${esc(s.title)}</strong><span>${esc(s.artist)}</span></span><span class="song-option__mood" title="${esc(m.label)}">${m.emoji}</span></button>
+        <button type="button" class="song-option__sp" data-sp-title="${esc(s.title)}" data-sp-artist="${esc(s.artist)}" title="Find on Spotify" aria-label="Find ${esc(s.title)} on Spotify">♫</button>
+      </li>`;
     }).join('');
   };
 
@@ -900,7 +917,35 @@ function wireCompose(params) {
     renderSongOptions();
   };
 
-  songOptions.addEventListener('click', (event) => {
+  songOptions.addEventListener('click', async (event) => {
+    const spBtn = event.target.closest('.song-option__sp');
+    if (spBtn) {
+      if (!loadSpotifyTokens()) {
+        toast('Log in with Spotify above to use that.');
+        return;
+      }
+      spBtn.disabled = true;
+      spBtn.textContent = '…';
+      try {
+        const track = await spotifySearchTrack(spBtn.dataset.spTitle, spBtn.dataset.spArtist);
+        if (!track) {
+          toast('Could not find that one on Spotify.');
+          return;
+        }
+        form.elements.title.value = track.name;
+        form.elements.artist.value = spotifyArtists(track);
+        form.elements.link.value = `https://open.spotify.com/track/${track.id}`;
+        syncPreview();
+        toast(`Spotify ready: ${track.name}`);
+      } catch (_) {
+        toast('Spotify search failed. Try logging in again.');
+      } finally {
+        spBtn.disabled = false;
+        spBtn.textContent = '♫';
+      }
+      return;
+    }
+
     const option = event.target.closest('.song-option');
     if (!option) return;
     form.elements.title.value = option.dataset.title;
@@ -1138,7 +1183,8 @@ function wireCompose(params) {
         expiresAt: saved.expiresAt
       };
       addToHistory(letter);
-      location.hash = `#/letter?id=${encodeURIComponent(saved.id)}`;
+      history.pushState(null, '', `/letter/${encodeURIComponent(saved.id)}`);
+      render();
     } else {
       const letter = { ...localLetter, id: newId() };
       addToHistory(letter);
@@ -1241,6 +1287,11 @@ async function wireLetter(params) {
     ? `saved in the cloud until ${expires.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}`
     : 'saved in the cloud for 30 days';
   holder.outerHTML = letterViewHTML(data, `${sealedMeta(data)}${until}`);
+
+  // Prefer the clean /letter/<id> address so copied links survive apps that strip #.
+  if (/^https?:$/.test(location.protocol) && !/^\/letter\//.test(location.pathname)) {
+    history.replaceState(null, '', `/letter/${encodeURIComponent(data.id || params.get('id') || '')}`);
+  }
 }
 
 function browseView(params) {
@@ -1259,6 +1310,8 @@ function browseView(params) {
     ${MOODS.map((m) => `<a class="chip ${mood === m.id ? 'is-active' : ''}" href="#/browse?mood=${m.id}">${m.emoji} ${m.label}</a>`).join('')}
   </div>
 
+  <p class="browse-spotify"><a class="text-link" href="#/spotify">♫ Browse Spotify music →</a></p>
+
   <div class="song-grid">
     ${list.map((song) => {
       const m = moodById(song.mood);
@@ -1270,11 +1323,150 @@ function browseView(params) {
         <div class="song-card__actions">
           <a class="btn btn--small btn--ghost" href="#/compose?song=${encodeURIComponent(song.title)}&artist=${encodeURIComponent(song.artist)}&mood=${song.mood}">Use this song</a>
           ${song.yt ? `<button class="btn btn--small btn--ghost song-card__preview" type="button" data-preview="${esc(song.yt)}" aria-label="Preview ${esc(song.title)}">▶ Preview</button>` : ''}
+          <button class="btn btn--small btn--ghost song-card__preview" type="button" data-sp-preview="${esc(song.title)}" data-sp-artist="${esc(song.artist)}" aria-label="Preview ${esc(song.title)} on Spotify">♫ Spotify</button>
         </div>
         <div class="song-card__player player-slot" hidden></div>
       </article>`;
     }).join('')}
   </div>`;
+}
+
+/* ---------------------- spotify browse ---------------------- */
+
+function spotifyView() {
+  const tokens = loadSpotifyTokens();
+
+  if (!tokens) {
+    return `
+    <section class="page-head">
+      <p class="eyebrow">spotify shelf</p>
+      <h1>Browse Spotify music</h1>
+      <p class="page-sub">Log in with Spotify once and your music shows up here.</p>
+    </section>
+    <div class="empty-state empty-state--small">
+      <span class="empty-state__art" aria-hidden="true">♫</span>
+      <h2>Spotify is not connected yet</h2>
+      <p>${spotifyClientId() ? 'Open the composer and press “Log in with Spotify”.' : 'Add your Spotify Client ID in the composer (making one takes a minute), then log in.'}</p>
+      <a class="btn btn--primary" href="#/compose">Go to the composer</a>
+    </div>`;
+  }
+
+  return `
+  <section class="page-head">
+    <p class="eyebrow">spotify shelf</p>
+    <h1>Browse Spotify music</h1>
+    <p class="page-sub">Search the whole catalog, or start from the music you already love. Every song can go straight into a letter.</p>
+  </section>
+
+  <form class="spotify-search" id="spotify-search-form">
+    <input id="spotify-search" type="search" placeholder="Search a song or artist…" autocomplete="off" aria-label="Search Spotify" />
+    <button class="btn btn--small btn--spotify" type="submit">Search</button>
+  </form>
+
+  <div class="chips" id="spotify-shortcuts">
+    <button class="chip" type="button" data-spotify-shelf="top">✨ Your top tracks</button>
+    <button class="chip" type="button" data-spotify-shelf="liked">💚 Liked songs</button>
+    <button class="chip" type="button" data-spotify-shelf="playlists">📂 Your playlists</button>
+  </div>
+
+  <ul class="spotify-tracks spotify-tracks--wide" id="spotify-results">
+    <li class="label-note">Search, or pick a shelf above.</li>
+  </ul>`;
+}
+
+function spotifyTrackRow(track) {
+  const artists = spotifyArtists(track);
+  const params = `song=${encodeURIComponent(track.name)}&artist=${encodeURIComponent(artists)}&link=${encodeURIComponent(`https://open.spotify.com/track/${track.id}`)}`;
+  return `
+  <li class="spotify-track">
+    <div class="spotify-track__meta">
+      <strong>${esc(track.name)}</strong>
+      <span>${esc(artists)}</span>
+    </div>
+    <button type="button" class="track__play track__play--spotify" data-hear="${esc(track.id)}" aria-label="Hear ${esc(track.name)}">♫</button>
+    <a class="text-link" href="#/compose?${params}">Use</a>
+  </li>`;
+}
+
+function spotifyPlaylistRow(playlist) {
+  return `
+  <li class="spotify-track">
+    <div class="spotify-track__meta">
+      <strong>${esc(playlist.name)}</strong>
+      <span>${esc((playlist.owner && playlist.owner.display_name) || '')} · ${playlist.tracks ? playlist.tracks.total : 0} songs</span>
+    </div>
+    <button type="button" class="text-link" data-playlist="${esc(playlist.id)}">Open</button>
+  </li>`;
+}
+
+async function wireSpotifyView() {
+  const results = $('#spotify-results');
+  if (!results) return;
+
+  const run = async (load) => {
+    results.innerHTML = '<li class="label-note">Loading Spotify music…</li>';
+    try {
+      results.innerHTML = await load();
+    } catch (error) {
+      results.innerHTML = `<li class="label-note">Could not load that from Spotify. ${esc(error.message || '')}</li>`;
+    }
+  };
+
+  const trackList = (tracks) => {
+    const html = tracks.filter((track) => track && track.id).map(spotifyTrackRow).join('');
+    return html || '<li class="label-note">Nothing here yet.</li>';
+  };
+
+  $('#spotify-search-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const query = $('#spotify-search').value.trim();
+    if (!query) return;
+    run(async () => {
+      const data = await spotifyApi(`/search?type=track&limit=12&q=${encodeURIComponent(query)}`);
+      return trackList((data.tracks && data.tracks.items) || []);
+    });
+  });
+
+  $('#spotify-shortcuts').addEventListener('click', (event) => {
+    const chip = event.target.closest('[data-spotify-shelf]');
+    if (!chip) return;
+    const shelf = chip.dataset.spotifyShelf;
+    if (shelf === 'top') {
+      run(async () => trackList(((await spotifyApi('/me/top/tracks?limit=25&time_range=medium_term')).items) || []));
+    } else if (shelf === 'liked') {
+      run(async () => trackList((((await spotifyApi('/me/tracks?limit=50')).items) || []).map((item) => item.track)));
+    } else if (shelf === 'playlists') {
+      run(async () => {
+        const items = (await spotifyApi('/me/playlists?limit=25')).items || [];
+        return items.map(spotifyPlaylistRow).join('') || '<li class="label-note">No playlists on this account.</li>';
+      });
+    }
+  });
+
+  results.addEventListener('click', async (event) => {
+    const hear = event.target.closest('[data-hear]');
+    if (hear) {
+      const row = hear.closest('.spotify-track');
+      const old = row.querySelector('.spotify-track__player');
+      if (old) {
+        old.remove();
+        return;
+      }
+      const player = document.createElement('div');
+      player.className = 'spotify-track__player';
+      player.innerHTML = spotifyPlayerHTML(hear.dataset.hear);
+      row.appendChild(player);
+      return;
+    }
+
+    const open = event.target.closest('[data-playlist]');
+    if (open) {
+      run(async () => {
+        const data = await spotifyApi(`/playlists/${encodeURIComponent(open.dataset.playlist)}/tracks?limit=50&fields=${encodeURIComponent('items(track(id,name,artists(name)))')}`);
+        return trackList(((data.items) || []).map((item) => item.track));
+      });
+    }
+  });
 }
 
 function historyView() {
@@ -1292,7 +1484,7 @@ function historyView() {
               <span class="history-item__meta">to ${esc(entry.to || 'someone')} · ${date} · ${m.emoji} ${m.label}</span>
             </div>
             <div class="history-item__actions">
-              <a class="btn btn--small btn--primary" href="${entry.cloudId ? `#/letter?id=${encodeURIComponent(entry.cloudId)}` : `#/letter?d=${encodeLetter(entry)}`}">Open</a>
+              <a class="btn btn--small btn--primary" href="${entry.cloudId ? `/letter/${encodeURIComponent(entry.cloudId)}` : `#/letter?d=${encodeLetter(entry)}`}">Open</a>
               <button class="btn btn--small btn--ghost" type="button" data-delete="${esc(entry.id || '')}">Delete</button>
             </div>
           </article>`;
@@ -1357,6 +1549,7 @@ const ROUTES = {
   '/compose': composeView,
   '/letter': letterView,
   '/browse': browseView,
+  '/spotify': spotifyView,
   '/history': historyView,
   '/about': aboutView
 };
@@ -1366,11 +1559,17 @@ const TITLES = {
   '/compose': 'Write a song letter · TuneLetter',
   '/letter': 'A song letter · TuneLetter',
   '/browse': 'The song shelf · TuneLetter',
+  '/spotify': 'Spotify music · TuneLetter',
   '/history': 'Your letters · TuneLetter',
   '/about': 'About · TuneLetter'
 };
 
 function parseRoute() {
+  // Clean letter links like /letter/abc123 (nothing after a # that apps love to strip).
+  if (!location.hash) {
+    const match = location.pathname.match(/^\/letter\/([A-Za-z0-9_-]{4,40})\/?$/);
+    if (match) return { path: '/letter', params: new URLSearchParams({ id: match[1] }) };
+  }
   const raw = location.hash.replace(/^#/, '') || '/';
   const [path, query] = raw.split('?');
   return { path: path || '/', params: new URLSearchParams(query || '') };
@@ -1392,6 +1591,7 @@ function render() {
 
   if (path === '/compose') wireCompose(params);
   if (path === '/letter') wireLetter(params);
+  if (path === '/spotify') wireSpotifyView();
 }
 
 /* ----------------------------- init ----------------------------- */
@@ -1403,6 +1603,7 @@ function init() {
   if (yearEl) yearEl.textContent = String(new Date().getFullYear());
 
   window.addEventListener('hashchange', render);
+  window.addEventListener('popstate', render);
 
   window.addEventListener('scroll', () => {
     if (header) header.classList.toggle('is-scrolled', window.scrollY > 8);
@@ -1423,6 +1624,39 @@ function init() {
       slot.hidden = false;
       slot.innerHTML = `<div class="player"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(preview.dataset.preview)}?autoplay=1&rel=0" title="Song preview" allow="autoplay; encrypted-media; picture-in-picture; clipboard-write" allowfullscreen></iframe></div>`;
       preview.textContent = 'Hide preview';
+      return;
+    }
+
+    const spPreview = event.target.closest('[data-sp-preview]');
+    if (spPreview) {
+      if (!loadSpotifyTokens()) {
+        toast('Log in with Spotify in the composer first.');
+        return;
+      }
+      const card = spPreview.closest('.song-card');
+      const slot = card && card.querySelector('.song-card__player');
+      if (!slot) return;
+      if (!slot.hidden) {
+        slot.hidden = true;
+        slot.innerHTML = '';
+        spPreview.textContent = '♫ Spotify';
+        return;
+      }
+      spPreview.disabled = true;
+      try {
+        const track = await spotifySearchTrack(spPreview.dataset.spPreview, spPreview.dataset.spArtist);
+        if (!track) {
+          toast('Could not find that one on Spotify.');
+          return;
+        }
+        slot.hidden = false;
+        slot.innerHTML = spotifyPlayerHTML(track.id);
+        spPreview.textContent = '✕ Hide';
+      } catch (_) {
+        toast('Spotify search failed. Try logging in again.');
+      } finally {
+        spPreview.disabled = false;
+      }
       return;
     }
 

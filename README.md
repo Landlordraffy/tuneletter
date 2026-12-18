@@ -15,9 +15,15 @@ written and designed from scratch here. No copied text, code, or assets.
   for a link. Search the shelf in the composer and click a song; the player is
   attached automatically. "Surprise me" picks one at random, link included.
 - **Live preview** of the letter card while you type.
+- **Spotify, if you want it**: log in with Spotify (your own free Client ID, PKCE,
+  no server secret) and every shelf song gets a ♫ button that swaps in the real
+  Spotify track, your top/liked tracks appear in the composer, and the
+  **Spotify** page lets you search the whole catalog, open your playlists and
+  drop any song into a letter.
 - **Share by link**: finishing a letter saves it in the cloud (Netlify Blobs)
   and gives you a short link like
-  `tuneletter.netlify.app/#/letter?id=…`. It opens on any device for **30
+  `tuneletter.netlify.app/letter/abc123xyz` (old `#/letter?id=…` links still
+  work). It opens on any device for **30
   days**, then it is deleted automatically (both on read and by a daily
   cleanup function). If the cloud cannot be reached, the letter is base64url
   encoded into the link itself instead, so nothing gets lost.
@@ -54,7 +60,8 @@ still works; letters just fall back to link-embedded mode.
   has expired (expired letters are deleted on sight).
 - `netlify/functions/cleanup.mjs` runs daily at 03:00 UTC and deletes any
   letter past its expiry date.
-- Letters live at `#/letter?id=<12-char id>`; old `#/letter?d=<base64>` links
+- Letters live at `/letter/<12-char id>` (a `_redirects` rule serves the app for
+  any `/letter/*` path); old `#/letter?id=…` and `#/letter?d=<base64>` links
   keep working.
 
 ## Spotify login (optional)
