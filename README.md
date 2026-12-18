@@ -1,6 +1,6 @@
 # TuneLetter
 
-Live at **https://landlordraffy.github.io/tuneletter/**
+Live at **https://tuneletter.netlify.app/**
 
 A tiny "send a song" website: pick a track, write a note, and send the whole
 thing as a link. Inspired by the idea behind sites like sendthesong.xyz, but
@@ -38,7 +38,7 @@ no server and no client secret.
 
 1. Create a free app at https://developer.spotify.com/dashboard.
 2. In the app settings, add this Redirect URI exactly:
-   `https://landlordraffy.github.io/tuneletter/` (and `http://localhost:8000/`
+   `https://tuneletter.netlify.app/` (and `http://localhost:8000/`
    if you serve it locally).
 3. Copy the app's Client ID and paste it into the "From your Spotify" box in
    the composer. It stays in your browser.

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://landlordraffy.github.io/tuneletter/sitemap.xml
+Sitemap: https://tuneletter.netlify.app/sitemap.xml
