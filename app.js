@@ -20,37 +20,78 @@ const MOODS = [
 const STICKERS = ['❤️', '🌷', '✨', '🌙', '☕', '🐚', '🎧', '🕊️'];
 
 const SONGS = [
-  { title: 'Space Song', artist: 'Beach House', mood: 'love' },
-  { title: 'September', artist: 'Earth, Wind & Fire', mood: 'yay' },
-  { title: 'Wish You Were Here', artist: 'Pink Floyd', mood: 'miss' },
-  { title: 'Graceland', artist: 'Paul Simon', mood: 'thanks' },
-  { title: 'Ivy', artist: 'Frank Ocean', mood: 'love' },
-  { title: 'The Night We Met', artist: 'Lord Huron', mood: 'sorry' },
-  { title: 'Dreams', artist: 'Fleetwood Mac', mood: 'random' },
-  { title: 'Dancing Queen', artist: 'ABBA', mood: 'yay' },
-  { title: "Lovers' Carvings", artist: 'Bibio', mood: 'love' },
-  { title: "Where'd All the Time Go?", artist: 'Dr. Dog', mood: 'miss' },
-  { title: 'Golden', artist: 'Harry Styles', mood: 'thanks' },
-  { title: 'Back to the Old House', artist: 'The Smiths', mood: 'sorry' },
-  { title: 'Here Comes the Sun', artist: 'The Beatles', mood: 'random' },
-  { title: 'Electric Love', artist: 'BØRNS', mood: 'love' },
-  { title: "Don't Stop Me Now", artist: 'Queen', mood: 'yay' },
-  { title: 'I Will Follow You Into the Dark', artist: 'Death Cab for Cutie', mood: 'miss' },
-  { title: 'Kind & Generous', artist: 'Natalie Merchant', mood: 'thanks' },
-  { title: 'Crying', artist: 'Roy Orbison', mood: 'sorry' },
-  { title: 'Banana Pancakes', artist: 'Jack Johnson', mood: 'random' },
-  { title: 'Cherry Wine', artist: 'Hozier', mood: 'love' },
-  { title: 'Valerie', artist: 'Mark Ronson ft. Amy Winehouse', mood: 'yay' },
-  { title: 'Re: Stacks', artist: 'Bon Iver', mood: 'miss' },
-  { title: 'Thank You', artist: 'Led Zeppelin', mood: 'thanks' },
-  { title: 'Apologize', artist: 'OneRepublic', mood: 'sorry' },
-  { title: 'Coffee', artist: 'beabadoobee', mood: 'random' },
-  { title: 'The Dress Looks Nice on You', artist: 'Sufjan Stevens', mood: 'love' },
-  { title: 'Walking on a Dream', artist: 'Empire of the Sun', mood: 'yay' },
-  { title: 'Moon River', artist: 'Andy Williams', mood: 'miss' },
-  { title: 'Count on Me', artist: 'Bruno Mars', mood: 'thanks' },
-  { title: 'Sorry Seems to Be the Hardest Word', artist: 'Elton John', mood: 'sorry' },
-  { title: 'Put Your Records On', artist: 'Corinne Bailey Rae', mood: 'random' }
+  { title: "Space Song", artist: "Beach House", mood: 'love', yt: 'RBtlPT23PTM' },
+  { title: "Ivy", artist: "Frank Ocean", mood: 'love', yt: 'AE005nZeF-A' },
+  { title: "Lovers' Carvings", artist: "Bibio", mood: 'love', yt: '2F-02yhAAMw' },
+  { title: "Electric Love", artist: "BØRNS", mood: 'love', yt: 'RYr96YYEaZY' },
+  { title: "Cherry Wine", artist: "Hozier", mood: 'love', yt: 'SdSCCwtNEjA' },
+  { title: "The Dress Looks Nice on You", artist: "Sufjan Stevens", mood: 'love', yt: '4l7fcLyVfJ0' },
+  { title: "Can't Help Falling in Love", artist: "Elvis Presley", mood: 'love', yt: 'vGJTaP6anOU' },
+  { title: "Lover", artist: "Taylor Swift", mood: 'love', yt: '-BjZmE2gtdo' },
+  { title: "At Last", artist: "Etta James", mood: 'love', yt: 'cZag0E32is0' },
+  { title: "Adore You", artist: "Harry Styles", mood: 'love', yt: 'VF-r5TtlT9w' },
+  { title: "Kiss Me", artist: "Sixpence None the Richer", mood: 'love', yt: 'zlEMp315cNQ' },
+  { title: "Best Part", artist: "Daniel Caesar & H.E.R.", mood: 'love', yt: 'hKgl5-lkT8U' },
+  { title: "Wish You Were Here", artist: "Pink Floyd", mood: 'miss', yt: 'K6qj09OHvjw' },
+  { title: "Where'd All the Time Go?", artist: "Dr. Dog", mood: 'miss', yt: 'yndr9x5BxJk' },
+  { title: "I Will Follow You Into the Dark", artist: "Death Cab for Cutie", mood: 'miss', yt: '3iV_1ESMHaI' },
+  { title: "Re: Stacks", artist: "Bon Iver", mood: 'miss', yt: '3w68krri0bw' },
+  { title: "Moon River", artist: "Andy Williams", mood: 'miss', yt: '3tuJ34YgW0c' },
+  { title: "I Miss You", artist: "Blink-182", mood: 'miss', yt: 's1tAYmMjLdY' },
+  { title: "See You Again", artist: "Wiz Khalifa ft. Charlie Puth", mood: 'miss', yt: 'RgKAFK5djSk' },
+  { title: "Skinny Love", artist: "Bon Iver", mood: 'miss', yt: '95FyXUHv8hk' },
+  { title: "Talking to the Moon", artist: "Bruno Mars", mood: 'miss', yt: 'fXw0jcYbqdo' },
+  { title: "All I Want", artist: "Kodaline", mood: 'miss', yt: 'mtf7hC17IBM' },
+  { title: "Linger", artist: "The Cranberries", mood: 'miss', yt: 'G6Kspj3OO0s' },
+  { title: "Stay", artist: "Rihanna ft. Mikky Ekko", mood: 'miss', yt: 'JF8BRvqGCNs' },
+  { title: "Graceland", artist: "Paul Simon", mood: 'thanks', yt: 'GP6a-7MP91g' },
+  { title: "Golden", artist: "Harry Styles", mood: 'thanks', yt: 'P3cffdsEXXw' },
+  { title: "Kind & Generous", artist: "Natalie Merchant", mood: 'thanks', yt: 'uAwyIad93-c' },
+  { title: "Thank You", artist: "Led Zeppelin", mood: 'thanks', yt: '12KbOAc8vmk' },
+  { title: "Count on Me", artist: "Bruno Mars", mood: 'thanks', yt: '6k8cpUkKK4c' },
+  { title: "Thank You for the Music", artist: "ABBA", mood: 'thanks', yt: '0dcbw4IEY5w' },
+  { title: "What a Wonderful World", artist: "Louis Armstrong", mood: 'thanks', yt: 'rBrd_3VMC3c' },
+  { title: "Lean on Me", artist: "Bill Withers", mood: 'thanks', yt: 'fOZ-MySzAac' },
+  { title: "You've Got a Friend", artist: "Carole King", mood: 'thanks', yt: 'eAR_Ff5A8Rk' },
+  { title: "Thank You", artist: "Dido", mood: 'thanks', yt: '1TO48Cnl66w' },
+  { title: "You Are the Best Thing", artist: "Ray LaMontagne", mood: 'thanks', yt: 'pkntWssHboY' },
+  { title: "Fix You", artist: "Coldplay", mood: 'thanks', yt: 'k4V3Mo61fJM' },
+  { title: "The Night We Met", artist: "Lord Huron", mood: 'sorry', yt: 'KtlgYxa6BMU' },
+  { title: "Back to the Old House", artist: "The Smiths", mood: 'sorry', yt: 'FEjnygpOgwc' },
+  { title: "Crying", artist: "Roy Orbison", mood: 'sorry', yt: 'k_L_GZLa5ow' },
+  { title: "Apologize", artist: "OneRepublic", mood: 'sorry', yt: '-rKUT6zugJ0' },
+  { title: "Sorry Seems to Be the Hardest Word", artist: "Elton John", mood: 'sorry', yt: 'c3nScN89Klo' },
+  { title: "Sorry", artist: "Justin Bieber", mood: 'sorry', yt: 'fRh_vgS2dFE' },
+  { title: "Hard to Say I'm Sorry", artist: "Chicago", mood: 'sorry', yt: '1A0MPWseJIE' },
+  { title: "Nothing Compares 2 U", artist: "Sinéad O'Connor", mood: 'sorry', yt: '0-EF60neguk' },
+  { title: "Say Something", artist: "A Great Big World & Christina Aguilera", mood: 'sorry', yt: '-2U0Ivkn2Ds' },
+  { title: "Before You Go", artist: "Lewis Capaldi", mood: 'sorry', yt: 'Jtauh8GcxBY' },
+  { title: "Hurt", artist: "Johnny Cash", mood: 'sorry', yt: '8AHCfZTRGiI' },
+  { title: "Against All Odds", artist: "Phil Collins", mood: 'sorry', yt: 'wuvtoyVi7vY' },
+  { title: "September", artist: "Earth, Wind & Fire", mood: 'yay', yt: 'Gs069dndIYk' },
+  { title: "Dancing Queen", artist: "ABBA", mood: 'yay', yt: 'xFrGuyw1V8s' },
+  { title: "Don't Stop Me Now", artist: "Queen", mood: 'yay', yt: 'MHi9mKq0slA' },
+  { title: "Valerie", artist: "Mark Ronson ft. Amy Winehouse", mood: 'yay', yt: 'bixuI_GV5I0' },
+  { title: "Walking on a Dream", artist: "Empire of the Sun", mood: 'yay', yt: 'eimgRedLkkU' },
+  { title: "Good as Hell", artist: "Lizzo", mood: 'yay', yt: 'vuq-VAiW9kw' },
+  { title: "Can't Stop the Feeling!", artist: "Justin Timberlake", mood: 'yay', yt: 'ru0K8uYEZWw' },
+  { title: "Levitating", artist: "Dua Lipa", mood: 'yay', yt: 'TUVcZfQe-Kw' },
+  { title: "Uptown Funk", artist: "Mark Ronson ft. Bruno Mars", mood: 'yay', yt: 'OPf0YbXqDm0' },
+  { title: "I Wanna Dance with Somebody", artist: "Whitney Houston", mood: 'yay', yt: 'eH3giaIzONA' },
+  { title: "Walking on Sunshine", artist: "Katrina and the Waves", mood: 'yay', yt: 'iPUmE-tne5U' },
+  { title: "Dog Days Are Over", artist: "Florence + the Machine", mood: 'yay', yt: 'iWOyfLBYtuU' },
+  { title: "Dreams", artist: "Fleetwood Mac", mood: 'random', yt: 'Y3ywicffOj4' },
+  { title: "Here Comes the Sun", artist: "The Beatles", mood: 'random', yt: 'KQetemT1sWc' },
+  { title: "Banana Pancakes", artist: "Jack Johnson", mood: 'random', yt: 'YdgoG8hTMUw' },
+  { title: "Coffee", artist: "beabadoobee", mood: 'random', yt: 'C6CeA6vRtW4' },
+  { title: "Put Your Records On", artist: "Corinne Bailey Rae", mood: 'random', yt: 'rjOhZZyn30k' },
+  { title: "Lovely Day", artist: "Bill Withers", mood: 'random', yt: 'bEeaS6fuUoA' },
+  { title: "Riptide", artist: "Vance Joy", mood: 'random', yt: 'TL_oroU9eN8' },
+  { title: "Budapest", artist: "George Ezra", mood: 'random', yt: 'VHrLPs3_1Fs' },
+  { title: "Mystery of Love", artist: "Sufjan Stevens", mood: 'random', yt: '4WTt69YO2VI' },
+  { title: "Sweet Disposition", artist: "The Temper Trap", mood: 'random', yt: 'jxKjOOR9sPU' },
+  { title: "Sunday Best", artist: "Surfaces", mood: 'random', yt: '_83KqwEEGw4' },
+  { title: "Pink + White", artist: "Frank Ocean", mood: 'random', yt: 'uzS3WG6__G4' }
 ];
 
 const SAMPLE_LETTERS = [
@@ -104,6 +145,21 @@ const esc = (value = '') =>
   }[ch]));
 
 const moodById = (id) => MOODS.find((m) => m.id === id) || MOODS[0];
+
+const songLink = (song) => (song && song.yt ? `https://www.youtube.com/watch?v=${song.yt}` : '');
+
+function findSong(title, artist) {
+  const t = String(title || '').trim().toLowerCase();
+  if (!t) return null;
+  const a = String(artist || '').trim().toLowerCase();
+  const exactArtist = a
+    ? SONGS.find((s) => s.title.toLowerCase() === t && s.artist.toLowerCase() === a)
+    : null;
+  return exactArtist
+    || SONGS.find((s) => s.title.toLowerCase() === t && a && s.artist.toLowerCase().includes(a))
+    || SONGS.find((s) => s.title.toLowerCase() === t)
+    || null;
+}
 
 function youtubeId(url) {
   if (!url) return null;
@@ -523,8 +579,8 @@ function playTrack(button) {
 /* ---------------------------- views ----------------------------- */
 
 function homeView() {
-  const samples = SAMPLE_LETTERS.slice(0, 3);
-  const shelf = SONGS.filter((_, i) => i % 3 === 0).slice(0, 10);
+  const samples = SAMPLE_LETTERS.slice(0, 3).map((s) => ({ ...s, link: songLink(findSong(s.title, s.artist)) }));
+  const shelf = MOODS.flatMap((m) => SONGS.filter((s) => s.mood === m.id).slice(0, 2));
 
   return `
   <section class="hero">
@@ -540,8 +596,8 @@ function homeView() {
     </div>
     <div class="hero__art">
       <span class="vinyl vinyl--xl hero__vinyl" aria-hidden="true"></span>
-      <div class="hero__card hero__card--back">${letterCardHTML(SAMPLE_LETTERS[1])}</div>
-      <div class="hero__card">${letterCardHTML(SAMPLE_LETTERS[0])}</div>
+      <div class="hero__card hero__card--back">${letterCardHTML(samples[1])}</div>
+      <div class="hero__card">${letterCardHTML(samples[0])}</div>
     </div>
   </section>
 
@@ -549,7 +605,7 @@ function homeView() {
     <article class="step">
       <span class="step__num">01</span>
       <h3>Pick the song</h3>
-      <p>The one that says it better than you can. Search your own or steal an idea from the song shelf.</p>
+      <p>The one that says it better than you can. Every song on the shelf already comes with a player — no link to hunt for.</p>
     </article>
     <article class="step">
       <span class="step__num">02</span>
@@ -604,9 +660,30 @@ function buildDraft(params) {
     if (params.get('mood')) draft.mood = params.get('mood');
   }
 
+  if (!draft.link && draft.title) {
+    const match = findSong(draft.title, draft.artist);
+    if (match) {
+      draft.link = songLink(match);
+      if (!draft.artist) draft.artist = match.artist;
+    }
+  }
+
   draft.mood = draft.mood || 'love';
   draft.stickers = Array.isArray(draft.stickers) ? draft.stickers.slice(0, MAX_STICKERS) : [];
   return draft;
+}
+
+function songChosenHTML(draft) {
+  const title = String(draft.title || '').trim();
+  if (!title) {
+    return '<span class="song-chosen__empty">No song yet &mdash; pick one from the shelf. Each one already has a player built in.</span>';
+  }
+  const link = String(draft.link || '').trim();
+  let tag = 'no player yet';
+  if (link) {
+    tag = youtubeId(link) ? 'YouTube player ready' : spotifyEmbed(link) ? 'Spotify player ready' : 'link attached';
+  }
+  return `<span class="song-chosen__label">Chosen</span><strong>${esc(title)}</strong>${draft.artist ? `<span class="song-chosen__artist">${esc(draft.artist)}</span>` : ''}<span class="song-chosen__tag ${link ? 'is-ok' : ''}">${link ? '✓ ' : ''}${tag}</span>`;
 }
 
 function spotifyPanelHTML() {
@@ -646,12 +723,13 @@ function spotifyPanelHTML() {
 
 function composeView(params) {
   const draft = buildDraft(params);
+  const ownOpen = Boolean(draft.title && !findSong(draft.title, draft.artist));
 
   return `
   <section class="page-head">
     <p class="eyebrow">write a song letter</p>
     <h1>Who&rsquo;s it for?</h1>
-    <p class="page-sub">Fill in the bits you know. The preview keeps up with you.</p>
+    <p class="page-sub">Pick a song, write the note. The preview keeps up with you.</p>
   </section>
 
   <section class="compose">
@@ -667,24 +745,32 @@ function composeView(params) {
         </div>
       </div>
 
-      <div class="field-row">
-        <div class="field">
-          <label for="f-title">Song title</label>
-          <input id="f-title" name="title" type="text" placeholder="Space Song" maxlength="120" autocomplete="off" value="${esc(draft.title || '')}" />
-        </div>
-        <div class="field">
-          <label for="f-artist">Artist</label>
-          <input id="f-artist" name="artist" type="text" placeholder="Beach House" maxlength="120" autocomplete="off" value="${esc(draft.artist || '')}" />
-        </div>
-      </div>
-
-      <div class="field">
-        <label for="f-link">Song link <span class="label-note">optional · YouTube or Spotify</span></label>
-        <input id="f-link" name="link" type="url" placeholder="https://open.spotify.com/track/... or https://youtu.be/..." maxlength="400" autocomplete="off" value="${esc(draft.link || '')}" />
-        <div class="field-foot">
-          <span class="label-note">Paste a link and the letter gets a player.</span>
-          <button class="text-link" type="button" id="find-spotify">Find it on Spotify ↗</button>
-        </div>
+      <div class="field song-pick">
+        <label for="song-search">The song</label>
+        <div class="song-chosen" id="song-chosen" aria-live="polite">${songChosenHTML(draft)}</div>
+        <input id="song-search" type="search" placeholder="Search the shelf — title, artist, or mood" maxlength="80" autocomplete="off" spellcheck="false" />
+        <ul class="song-options" id="song-options" role="listbox" aria-label="Songs on the shelf"></ul>
+        <details class="song-own" id="song-own" ${ownOpen ? 'open' : ''}>
+          <summary>Or type a different song / paste your own link</summary>
+          <div class="field-row">
+            <div class="field">
+              <label for="f-title">Song title</label>
+              <input id="f-title" name="title" type="text" placeholder="Space Song" maxlength="120" autocomplete="off" value="${esc(draft.title || '')}" />
+            </div>
+            <div class="field">
+              <label for="f-artist">Artist</label>
+              <input id="f-artist" name="artist" type="text" placeholder="Beach House" maxlength="120" autocomplete="off" value="${esc(draft.artist || '')}" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="f-link">Song link <span class="label-note">optional · YouTube or Spotify</span></label>
+            <input id="f-link" name="link" type="url" placeholder="https://open.spotify.com/track/... or https://youtu.be/..." maxlength="400" autocomplete="off" value="${esc(draft.link || '')}" />
+            <div class="field-foot">
+              <span class="label-note">Shelf songs already carry a YouTube player.</span>
+              <button class="text-link" type="button" id="find-spotify">Find it on Spotify ↗</button>
+            </div>
+          </div>
+        </details>
       </div>
 
       ${spotifyPanelHTML()}
@@ -736,6 +822,9 @@ function wireCompose(params) {
   const charCount = $('#char-count');
   const messageEl = form.elements.message;
   const errorEl = $('#form-error');
+  const songSearch = $('#song-search');
+  const songOptions = $('#song-options');
+  const songChosen = $('#song-chosen');
 
   const readForm = () => {
     draft = {
@@ -750,12 +839,42 @@ function wireCompose(params) {
     return draft;
   };
 
+  const renderSongOptions = () => {
+    const q = (songSearch.value || '').trim().toLowerCase();
+    let list = SONGS.filter((s) => !q || `${s.title} ${s.artist} ${moodById(s.mood).label}`.toLowerCase().includes(q));
+    list = q
+      ? list.slice(0, 40)
+      : list.slice().sort((a, b) => (a.mood === draft.mood ? 0 : 1) - (b.mood === draft.mood ? 0 : 1));
+    const current = String(draft.title || '').trim().toLowerCase();
+    if (!list.length) {
+      songOptions.innerHTML = '<li class="song-options__empty">Nothing by that name on the shelf. Open the line below to type your own song.</li>';
+      return;
+    }
+    songOptions.innerHTML = list.map((s) => {
+      const m = moodById(s.mood);
+      const on = s.title.toLowerCase() === current;
+      return `<li><button type="button" class="song-option ${on ? 'is-active' : ''}" role="option" aria-selected="${on}" data-title="${esc(s.title)}" data-artist="${esc(s.artist)}" data-link="${esc(songLink(s))}"><span class="song-option__dot" style="--mood:${m.color}"></span><span class="song-option__text"><strong>${esc(s.title)}</strong><span>${esc(s.artist)}</span></span><span class="song-option__mood" title="${esc(m.label)}">${m.emoji}</span></button></li>`;
+    }).join('');
+  };
+
   const syncPreview = () => {
     readForm();
     saveDraft(draft);
     previewSlot.innerHTML = letterCardHTML(draft, { preview: true });
     charCount.textContent = `${messageEl.value.length} / 600`;
+    songChosen.innerHTML = songChosenHTML(draft);
+    renderSongOptions();
   };
+
+  songOptions.addEventListener('click', (event) => {
+    const option = event.target.closest('.song-option');
+    if (!option) return;
+    form.elements.title.value = option.dataset.title;
+    form.elements.artist.value = option.dataset.artist;
+    form.elements.link.value = option.dataset.link;
+    syncPreview();
+    toast(`Added "${option.dataset.title}"`);
+  });
 
   const setMoodChips = (mood) => {
     $$('#mood-chips .chip').forEach((chip) => {
@@ -925,6 +1044,7 @@ function wireCompose(params) {
     const song = SONGS[Math.floor(Math.random() * SONGS.length)];
     form.elements.title.value = song.title;
     form.elements.artist.value = song.artist;
+    form.elements.link.value = songLink(song);
     draft.mood = song.mood;
     setMoodChips(draft.mood);
     syncPreview();
@@ -1000,7 +1120,7 @@ function browseView(params) {
   <section class="page-head">
     <p class="eyebrow">the song shelf</p>
     <h1>Songs that say it for you</h1>
-    <p class="page-sub">Steal one. No lyrics, no judgment, just a starting point.</p>
+    <p class="page-sub">Every song already comes with a player attached. Preview one here, then send it with your note.</p>
   </section>
 
   <div class="browse-filters">
@@ -1016,7 +1136,11 @@ function browseView(params) {
         <span class="song-card__mood">${m.emoji} ${m.label}</span>
         <h3>${esc(song.title)}</h3>
         <p>${esc(song.artist)}</p>
-        <a class="btn btn--small btn--ghost" href="#/compose?song=${encodeURIComponent(song.title)}&artist=${encodeURIComponent(song.artist)}&mood=${song.mood}">Use this song</a>
+        <div class="song-card__actions">
+          <a class="btn btn--small btn--ghost" href="#/compose?song=${encodeURIComponent(song.title)}&artist=${encodeURIComponent(song.artist)}&mood=${song.mood}">Use this song</a>
+          ${song.yt ? `<button class="btn btn--small btn--ghost song-card__preview" type="button" data-preview="${esc(song.yt)}" aria-label="Preview ${esc(song.title)}">▶ Preview</button>` : ''}
+        </div>
+        <div class="song-card__player player-slot" hidden></div>
       </article>`;
     }).join('')}
   </div>`;
@@ -1078,7 +1202,7 @@ function aboutView() {
     <p>There is no server keeping your letters. Drafts and a short history live in your browser's local storage, and you can delete them any time from <a href="#/history">Your letters</a>. Links are encoded, not encrypted: treat them like a postcard, not a vault.</p>
 
     <h2>About the songs</h2>
-    <p>The shelf is just a nudge. Song titles and artists belong to the people who made them, and TuneLetter does not host any music. If you paste a YouTube or Spotify link, the player belongs to them and only loads after you press play.</p>
+    <p>The shelf comes pre-paired with YouTube players, so you can pick a song and send it without hunting for a link. Song titles and artists belong to the people who made them, and TuneLetter does not host any music: the players belong to YouTube and Spotify, and only load after you press play. Prefer a different version? Type any song and paste a YouTube or Spotify link instead.</p>
 
     <h2>Make it yours</h2>
     <p>This is a static site: a few files, no build step, no dependencies. Change the colors, add your own songs, or rename it. The whole thing is meant to feel like a note passed in class.</p>
@@ -1153,6 +1277,23 @@ function init() {
   }, { passive: true });
 
   document.addEventListener('click', async (event) => {
+    const preview = event.target.closest('[data-preview]');
+    if (preview) {
+      const card = preview.closest('.song-card');
+      const slot = card && card.querySelector('.song-card__player');
+      if (!slot) return;
+      if (!slot.hidden) {
+        slot.hidden = true;
+        slot.innerHTML = '';
+        preview.textContent = '▶ Preview';
+        return;
+      }
+      slot.hidden = false;
+      slot.innerHTML = `<div class="player"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(preview.dataset.preview)}?autoplay=1&rel=0" title="Song preview" allow="autoplay; encrypted-media; picture-in-picture; clipboard-write" allowfullscreen></iframe></div>`;
+      preview.textContent = 'Hide preview';
+      return;
+    }
+
     const play = event.target.closest('.track__play');
     if (play) {
       playTrack(play);

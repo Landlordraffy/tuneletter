@@ -8,17 +8,23 @@ written and designed from scratch here. No copied text, code, or assets.
 
 ## What it does
 
-- **Write** a letter: recipient, sender, song title, artist, optional song link,
-  a mood, up to four stickers, and your message.
+- **Write** a letter: pick a song, add a note, a mood, up to four stickers, and
+  your message.
+- **Songs come ready to play**: the built-in shelf has 72 songs across six
+  moods, each already paired with a YouTube player, so you never have to hunt
+  for a link. Search the shelf in the composer and click a song; the player is
+  attached automatically. "Surprise me" picks one at random, link included.
 - **Live preview** of the letter card while you type.
 - **Share by link**: the whole letter is base64url-encoded into the URL, so it
   opens anywhere with no server or account.
-- **YouTube and Spotify links** get a lazy player (loads only after pressing
-  play). Spotify links can be pasted from the app's share menu, and the
-  composer has a "Find it on Spotify" shortcut.
+- **Your own version**: a collapsible "type a different song / paste your own
+  link" section still accepts any title, artist, and YouTube or Spotify link
+  (lazy players load only after pressing play; the composer has a "Find it on
+  Spotify" shortcut).
 - **Your letters**: a local history saved in `localStorage`, with delete and
   clear options.
-- **Browse**: a small shelf of song ideas grouped by mood.
+- **Browse**: the full song shelf grouped by mood, with inline previews and a
+  one-click "Use this song" button that pre-fills the composer.
 
 ## Run it
 
