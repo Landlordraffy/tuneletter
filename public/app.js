@@ -1671,29 +1671,51 @@ async function wireLetter(params) {
 
   const share = $('#share-story');
   if (share) {
+    const caption = `“${data.title || 'A song'}”${data.artist ? ` by ${data.artist}` : ''} – a song letter from TuneLetter ${location.origin}/letter/${encodeURIComponent(data.id || '')}`;
+
+    const download = (blob) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'tuneletter-story.png';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast('Image saved – post it to your story.');
+    };
+
+    let storyPromise = null;
+    const ensureStory = () => {
+      if (!storyPromise) {
+        storyPromise = (async () => {
+          if (document.fonts && document.fonts.ready) await document.fonts.ready;
+          const blob = await storyBlob(data);
+          return new File([blob], 'tuneletter-story.png', { type: 'image/png' });
+        })().catch(() => null);
+      }
+      return storyPromise;
+    };
+    ensureStory(); // get the image ready while the person reads the letter
+
     share.addEventListener('click', async () => {
       const label = share.textContent;
       share.disabled = true;
       share.textContent = 'Making the image…';
       try {
-        if (document.fonts && document.fonts.ready) await document.fonts.ready;
-        const blob = await storyBlob(data);
-        const file = new File([blob], 'tuneletter-story.png', { type: 'image/png' });
-        const url = `${location.origin}/letter/${encodeURIComponent(data.id || '')}`;
-        const caption = `“${data.title || 'A song'}”${data.artist ? ` by ${data.artist}` : ''} – a song letter from TuneLetter ${url}`;
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], text: caption });
-          toast('Pick Instagram or Facebook in the share sheet.');
-        } else {
-          const a = document.createElement('a');
-          a.href = URL.createObjectURL(blob);
-          a.download = 'tuneletter-story.png';
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-          toast('Image saved – post it to your story.');
+        const file = await ensureStory();
+        if (!file) {
+          toast('Could not make the image.');
+          return;
         }
-      } catch (err) {
-        if (!err || err.name !== 'AbortError') toast('Could not make the image.');
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], text: caption });
+            toast('Pick Instagram or Facebook in the share sheet.');
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            // share refused (often an expired tap) – fall through to the download
+          }
+        }
+        download(file);
       } finally {
         share.disabled = false;
         share.textContent = label;
