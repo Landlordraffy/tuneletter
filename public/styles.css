@@ -879,6 +879,12 @@ a { color: inherit; }
   font-size: 0.82rem;
   color: var(--muted);
 }
+.letter-share-note {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
 
 /* ---------- browse ---------- */
 .browse-filters {

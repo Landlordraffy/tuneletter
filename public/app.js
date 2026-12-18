@@ -1282,15 +1282,217 @@ function sealedMeta(data) {
     : '';
 }
 
-function letterViewHTML(data, metaText) {
+function roundRectPath(ctx, x, y, w, h, r) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function wrapCanvasLines(ctx, text, maxWidth) {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = '';
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(next).width > maxWidth) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = next;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+// Draws a 1080x1920 story image of one letter: paper background, the letter card,
+// the song pill and the link at the bottom. Returns the canvas.
+function storyCanvas(data = {}) {
+  const W = 1080;
+  const H = 1920;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const mood = moodById(data.mood);
+  const ink = '#2b221d';
+  const muted = '#8b7c6f';
+  const hand = '"Caveat", "Segoe Print", cursive';
+  const body = '"Karla", "Segoe UI", sans-serif';
+  const display = '"Fraunces", Georgia, serif';
+
+  ctx.fillStyle = '#f3e9d8';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(43, 34, 29, 0.06)';
+  for (let y = 36; y < H; y += 48) {
+    for (let x = 36; x < W; x += 48) {
+      ctx.beginPath();
+      ctx.arc(x, y, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.beginPath();
+  ctx.fillStyle = ink;
+  ctx.arc(104, 132, 38, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(251, 245, 234, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(104, 132, 26, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#d34d73';
+  ctx.beginPath();
+  ctx.arc(104, 132, 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = ink;
+  ctx.font = `600 56px ${display}`;
+  ctx.textBaseline = 'middle';
+  ctx.fillText('TuneLetter', 168, 136);
+
+  const x = 72;
+  const w = W - 144;
+  const pad = 64;
+  const top = 300;
+  const msgFont = `500 46px ${hand}`;
+  ctx.font = msgFont;
+  let msgLines = wrapCanvasLines(ctx, data.message || '', w - pad * 2 - 8);
+  if (msgLines.length > 12) msgLines = [...msgLines.slice(0, 11), '…'];
+  const pillH = 140;
+  const pillTop = top + 210 + msgLines.length * 62;
+  const fromY = pillTop + pillH + 76;
+  const bottom = fromY + 44;
+  const h = bottom - top;
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(43, 34, 29, 0.16)';
+  ctx.shadowBlur = 40;
+  ctx.shadowOffsetY = 18;
+  ctx.fillStyle = '#fffaf0';
+  roundRectPath(ctx, x, top, w, h, 30);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  roundRectPath(ctx, x, top, w, h, 30);
+  ctx.clip();
+  ctx.fillStyle = mood.color;
+  ctx.fillRect(x, top, 14, h);
+  ctx.restore();
+
+  ctx.strokeStyle = mood.color;
+  ctx.lineWidth = 3;
+  roundRectPath(ctx, x, top, w, h, 30);
+  ctx.stroke();
+
+  const left = x + pad;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = ink;
+  ctx.font = `500 78px ${hand}`;
+  ctx.fillText(`to ${data.to || 'you'}`, left, top + 128);
+
+  ctx.font = `700 28px ${body}`;
+  ctx.fillStyle = mood.color;
+  ctx.textAlign = 'right';
+  ctx.fillText(`${mood.emoji} ${mood.label.toUpperCase()}`, x + w - pad, top + 104);
+  ctx.textAlign = 'left';
+
+  ctx.font = msgFont;
+  ctx.fillStyle = ink;
+  let yy = top + 210;
+  for (const line of msgLines) {
+    ctx.fillText(line, left, yy);
+    yy += 62;
+  }
+
+  const pillW = w - pad * 2;
+  ctx.fillStyle = '#f3e9d8';
+  roundRectPath(ctx, left, pillTop, pillW, pillH, 26);
+  ctx.fill();
+
+  const vx = left + 66;
+  const vy = pillTop + pillH / 2;
+  ctx.fillStyle = ink;
+  ctx.beginPath();
+  ctx.arc(vx, vy, 33, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(vx, vy, 23, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = mood.color;
+  ctx.beginPath();
+  ctx.arc(vx, vy, 10, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = ink;
+  ctx.font = `700 40px ${body}`;
+  ctx.fillText(data.title || 'Untitled song', vx + 62, vy - 8);
+  if (data.artist) {
+    ctx.fillStyle = muted;
+    ctx.font = `500 32px ${body}`;
+    ctx.fillText(data.artist, vx + 62, vy + 38);
+  }
+
+  const px = left + pillW - 70;
+  ctx.fillStyle = mood.color;
+  ctx.beginPath();
+  ctx.arc(px, vy, 40, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(px - 12, vy - 18);
+  ctx.lineTo(px - 12, vy + 18);
+  ctx.lineTo(px + 20, vy);
+  ctx.closePath();
+  ctx.fill();
+
+  const date = new Date(data.createdAt || Date.now()).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  ctx.fillStyle = muted;
+  ctx.font = `500 32px ${body}`;
+  const fromText = `from ${data.from || 'a friend'} · ${date}`;
+  const fromWidth = ctx.measureText(fromText).width;
+  ctx.fillText(fromText, left, fromY);
+  const stickers = (data.stickers || []).join(' ');
+  if (stickers) {
+    ctx.font = `500 42px ${body}`;
+    ctx.fillText(stickers, left + fromWidth + 20, fromY);
+  }
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = muted;
+  ctx.font = `600 30px ${body}`;
+  ctx.fillText(data.id ? `tuneletter.netlify.app/letter/${data.id}` : location.host, W / 2, bottom + 90);
+  ctx.textAlign = 'left';
+
+  return canvas;
+}
+
+function storyBlob(data) {
+  const canvas = storyCanvas(data);
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('empty image'))), 'image/png');
+  });
+}
+
+function letterViewHTML(data, metaText, opts = {}) {
   return `
   <section class="letter-view">
     <p class="eyebrow center">a song letter</p>
     ${letterCardHTML(data)}
     <div class="letter-actions">
       <button class="btn btn--primary" type="button" id="copy-link">Copy letter link</button>
+      ${opts.shareable ? '<button class="btn btn--ghost" type="button" id="share-story">Share as story image</button>' : ''}
       <a class="btn btn--ghost" href="#/compose?to=${encodeURIComponent(data.from || '')}">Write one back</a>
     </div>
+    ${opts.shareable ? '<p class="letter-share-note">Post the image to your Instagram or Facebook story, then add the song with their music sticker.</p>' : ''}
     <p class="letter-meta">${metaText}</p>
   </section>`;
 }
@@ -1365,7 +1567,39 @@ async function wireLetter(params) {
   const until = expires && !Number.isNaN(expires.getTime())
     ? `saved in the cloud until ${expires.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}`
     : 'saved in the cloud for 30 days';
-  holder.outerHTML = letterViewHTML(data, `${sealedMeta(data)}${until}`);
+  holder.outerHTML = letterViewHTML(data, `${sealedMeta(data)}${until}`, { shareable: true });
+
+  const share = $('#share-story');
+  if (share) {
+    share.addEventListener('click', async () => {
+      const label = share.textContent;
+      share.disabled = true;
+      share.textContent = 'Making the image…';
+      try {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        const blob = await storyBlob(data);
+        const file = new File([blob], 'tuneletter-story.png', { type: 'image/png' });
+        const url = `${location.origin}/letter/${encodeURIComponent(data.id || '')}`;
+        const caption = `“${data.title || 'A song'}”${data.artist ? ` by ${data.artist}` : ''} – a song letter from TuneLetter ${url}`;
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], text: caption });
+          toast('Pick Instagram or Facebook in the share sheet.');
+        } else {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'tuneletter-story.png';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+          toast('Image saved – post it to your story.');
+        }
+      } catch (err) {
+        if (!err || err.name !== 'AbortError') toast('Could not make the image.');
+      } finally {
+        share.disabled = false;
+        share.textContent = label;
+      }
+    });
+  }
 
   // Prefer the clean /letter/<id> address so copied links survive apps that strip #.
   if (/^https?:$/.test(location.protocol) && !/^\/letter\//.test(location.pathname)) {
