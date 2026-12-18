@@ -322,7 +322,8 @@ const SPOTIFY_VERIFIER_KEY = 'tuneletter.spotify.verifier';
 const SPOTIFY_STATE_KEY = 'tuneletter.spotify.state';
 const SPOTIFY_RETURN_KEY = 'tuneletter.spotify.return';
 
-const spotifyRedirectUri = () => location.origin + location.pathname;
+// One canonical redirect URI for the whole site, no matter which page you are on.
+const spotifyRedirectUri = () => (location.protocol === 'file:' ? '' : location.origin + '/');
 
 function readStore(key) {
   try {
@@ -745,7 +746,7 @@ function spotifyPanelHTML() {
         <input id="spotify-client-id" type="text" placeholder="Spotify Client ID" autocomplete="off" spellcheck="false" />
         <button type="button" class="btn btn--small" id="spotify-save-client">Save</button>
       </div>
-      <p class="label-note">Make one free at developer.spotify.com, then add this redirect URI in the app settings: <code>${esc(spotifyRedirectUri())}</code></p>`;
+      <p class="label-note">Make one free at developer.spotify.com, then add this redirect URI in the app settings: <code>${esc(spotifyRedirectUri())}</code> <button type="button" class="text-link" id="spotify-copy-redirect">copy</button></p>`;
   } else if (!tokens) {
     body = `
       <div class="spotify-connect">
@@ -1012,6 +1013,14 @@ function wireCompose(params) {
   });
 
   function wireSpotifyPanel() {
+    const copyRedirect = $('#spotify-copy-redirect');
+    if (copyRedirect) {
+      copyRedirect.addEventListener('click', async () => {
+        const ok = await copyText(spotifyRedirectUri());
+        toast(ok ? 'Redirect URI copied' : 'Copy failed — select it by hand');
+      });
+    }
+
     const save = $('#spotify-save-client');
     if (save) {
       save.addEventListener('click', () => {
