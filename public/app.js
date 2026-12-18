@@ -396,6 +396,10 @@ async function spotifyLogin() {
     toast('Spotify login needs https (or localhost) and a Client ID.');
     return;
   }
+  if (/\.netlify\.app$/i.test(location.hostname) && location.hostname !== 'tuneletter.netlify.app') {
+    toast('Spotify only knows the main address. Open tuneletter.netlify.app and log in from there.');
+    return;
+  }
   const verifier = randomString(96);
   const state = randomString(16);
   sessionStorage.setItem(SPOTIFY_VERIFIER_KEY, verifier);
