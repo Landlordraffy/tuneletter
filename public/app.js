@@ -846,6 +846,13 @@ function composeView(params) {
         </div>
       </div>
 
+      <div class="field field--check">
+        <label class="checkline" for="f-hidden">
+          <input id="f-hidden" name="hidden" type="checkbox" ${draft.hidden ? 'checked' : ''} />
+          <span>Keep it out of the World browser <span class="label-note">only people with the link can open it</span></span>
+        </label>
+      </div>
+
       <div class="form-actions">
         <button class="btn btn--primary" type="submit">Create the letter</button>
         <button class="btn btn--ghost" type="button" id="random-song">Surprise me with a song</button>
@@ -882,7 +889,8 @@ function wireCompose(params) {
       title: form.elements.title.value.trim(),
       artist: form.elements.artist.value.trim(),
       link: form.elements.link.value.trim(),
-      message: messageEl.value
+      message: messageEl.value,
+      hidden: form.elements.hidden.checked
     };
     return draft;
   };
@@ -1469,6 +1477,93 @@ async function wireSpotifyView() {
   });
 }
 
+function worldView() {
+  return `
+  <section class="page-head">
+    <p class="eyebrow">the world browser</p>
+    <h1>Letters from everywhere</h1>
+    <p class="page-sub">Real letters people sent, kept for 30 days. Search by the name a letter was written for.</p>
+  </section>
+
+  <form class="world-search" id="world-search-form" role="search">
+    <input id="world-search" type="search" placeholder="Search a name…" autocomplete="off" aria-label="Search letters by the name they are for" />
+    <button class="btn btn--small" type="submit">Search</button>
+  </form>
+
+  <p class="label-note" id="world-status">Loading letters…</p>
+  <div class="world-grid" id="world-list"></div>`;
+}
+
+function worldCardHTML(letter) {
+  const m = moodById(letter.mood);
+  const date = new Date(letter.createdAt || Date.now()).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const message = String(letter.message || '');
+  const excerpt = message.length > 150 ? `${message.slice(0, 150).trim()}…` : message;
+  const stickers = Array.isArray(letter.stickers) && letter.stickers.length ? letter.stickers.join(' ') : '';
+
+  return `
+  <article class="world-card" style="--mood:${m.color}">
+    <div class="world-card__head">
+      <span class="world-card__to">to ${esc(letter.to || 'someone')}</span>
+      <span class="world-card__mood">${m.emoji} ${m.label}</span>
+    </div>
+    <p class="world-card__message">${esc(excerpt)}</p>
+    <div class="world-card__song">
+      <span class="vinyl vinyl--sm" aria-hidden="true"></span>
+      <span><strong>${esc(letter.title || 'a song')}</strong>${letter.artist ? ` · ${esc(letter.artist)}` : ''}</span>
+    </div>
+    <div class="world-card__foot">
+      <span>from ${esc(letter.from || 'someone')} · ${date}${stickers ? ` · ${stickers}` : ''}</span>
+      <a class="text-link" href="#/letter?id=${encodeURIComponent(letter.id)}">Open ↗</a>
+    </div>
+  </article>`;
+}
+
+async function wireWorld() {
+  const list = $('#world-list');
+  if (!list) return;
+
+  const status = $('#world-status');
+  const input = $('#world-search');
+  const form = $('#world-search-form');
+  let latest = 0;
+
+  const load = async (query) => {
+    const seq = ++latest;
+    status.textContent = 'Loading letters…';
+    try {
+      const res = await fetch(`/api/letters?list=1&q=${encodeURIComponent(query)}`, { headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (seq !== latest) return;
+      const letters = data.letters || [];
+      list.innerHTML = letters.map(worldCardHTML).join('');
+      status.textContent = letters.length
+        ? `${letters.length} letter${letters.length === 1 ? '' : 's'}${query ? ` for “${query}”` : ''}`
+        : (query ? `No letters for “${query}” yet.` : 'No letters yet. Be the first to send one.');
+    } catch (_) {
+      if (seq !== latest) return;
+      list.innerHTML = '';
+      status.innerHTML = 'Could not reach the letter shelf. <button class="text-link" type="button" id="world-retry">Try again</button>';
+      const retry = $('#world-retry');
+      if (retry) retry.addEventListener('click', () => load(input.value.trim()));
+    }
+  };
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    load(input.value.trim());
+  });
+
+  let timer = null;
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => load(input.value.trim()), 300);
+  });
+
+  await load('');
+}
+
 function historyView() {
   const entries = loadHistory();
 
@@ -1524,6 +1619,9 @@ function aboutView() {
     <h2>What is stored where</h2>
     <p>Drafts and your list of sent letters live only in your browser's local storage, and you can delete them any time from <a href="#/history">Your letters</a>. Letters you send sit on our cloud shelf (Netlify Blobs) for 30 days and then disappear. Keep in mind that anyone who has a letter's link can read it, so treat it like a postcard, not a vault.</p>
 
+    <h2>The world browser</h2>
+    <p>Saved letters also show up in the <a href="#/world">World browser</a> for their 30 days, where anyone can read them and search them by the name they were written for. If you would rather keep a letter out of it, tick <em>Keep it out of the World browser</em> before sending: it then opens only for people who have the link.</p>
+
     <h2>About the songs</h2>
     <p>The shelf comes pre-paired with YouTube players, so you can pick a song and send it without hunting for a link. Song titles and artists belong to the people who made them, and TuneLetter does not host any music: the players belong to YouTube and Spotify, and only load after you press play. Prefer a different version? Type any song and paste a YouTube or Spotify link instead.</p>
 
@@ -1550,6 +1648,7 @@ const ROUTES = {
   '/letter': letterView,
   '/browse': browseView,
   '/spotify': spotifyView,
+  '/world': worldView,
   '/history': historyView,
   '/about': aboutView
 };
@@ -1560,6 +1659,7 @@ const TITLES = {
   '/letter': 'A song letter · TuneLetter',
   '/browse': 'The song shelf · TuneLetter',
   '/spotify': 'Spotify music · TuneLetter',
+  '/world': 'Letters from everywhere · TuneLetter',
   '/history': 'Your letters · TuneLetter',
   '/about': 'About · TuneLetter'
 };
@@ -1592,6 +1692,7 @@ function render() {
   if (path === '/compose') wireCompose(params);
   if (path === '/letter') wireLetter(params);
   if (path === '/spotify') wireSpotifyView();
+  if (path === '/world') wireWorld();
 }
 
 /* ----------------------------- init ----------------------------- */
