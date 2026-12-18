@@ -459,7 +459,7 @@ function letterCardHTML(d = {}, opts = {}) {
       ? `<button class="track__play track__play--spotify" type="button" data-spotify="${esc(sp.kind)}:${esc(sp.id)}" aria-label="Play ${esc(d.title || 'the song')} on Spotify">♫</button>`
       : '';
 
-  const link = d.link && !yt && !sp && !plain
+  const link = d.link && !yt && !plain
     ? `<a class="track__link" href="${esc(d.link)}" target="_blank" rel="noopener noreferrer">open ↗</a>`
     : '';
 
@@ -499,6 +499,7 @@ function playTrack(button) {
 
   let src = '';
   let spotifyHeight = 0;
+  let spotifyOpen = '';
 
   if (button.dataset.yt) {
     src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(button.dataset.yt)}?autoplay=1&rel=0`;
@@ -506,6 +507,7 @@ function playTrack(button) {
     const [kind, id] = button.dataset.spotify.split(':');
     src = `https://open.spotify.com/embed/${encodeURIComponent(kind)}/${encodeURIComponent(id)}?utm_source=generator`;
     spotifyHeight = kind === 'track' || kind === 'episode' ? 152 : 352;
+    spotifyOpen = `https://open.spotify.com/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`;
   }
 
   if (!src) return;
@@ -513,7 +515,7 @@ function playTrack(button) {
   track.hidden = true;
   slot.hidden = false;
   slot.innerHTML = spotifyHeight
-    ? `<div class="player player--spotify" style="--player-h:${spotifyHeight}px"><iframe src="${src}" title="Spotify player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`
+    ? `<div class="player player--spotify" style="--player-h:${spotifyHeight}px"><iframe src="${src}" title="Spotify player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe><p class="player-note">No sound? The Spotify player needs you logged in there &mdash; <a href="${spotifyOpen}" target="_blank" rel="noopener noreferrer">open in Spotify ↗</a></p></div>`
     : `<div class="player"><iframe src="${src}" title="Song player" allow="autoplay; encrypted-media; picture-in-picture; clipboard-write" allowfullscreen></iframe></div>`;
   slot.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }

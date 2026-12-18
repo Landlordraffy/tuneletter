@@ -421,6 +421,13 @@ a { color: inherit; }
   border-radius: 12px;
   background: #121212;
 }
+.player-note {
+  margin: 8px 2px 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.player-note a { color: var(--ink-soft); }
+.player-note a:hover { color: var(--ink); }
 
 .letter-card__foot {
   display: flex;
