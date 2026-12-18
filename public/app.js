@@ -1310,6 +1310,14 @@ function wrapCanvasLines(ctx, text, maxWidth) {
   return lines;
 }
 
+// Canvas cannot read CSS variables, so resolve a mood's color to a real value.
+function moodCanvasColor(mood) {
+  const raw = (mood && mood.color) || '#2b221d';
+  const match = raw.match(/var\(\s*(--[\w-]+)\s*\)/);
+  if (!match) return raw;
+  return getComputedStyle(document.documentElement).getPropertyValue(match[1]).trim() || '#d34d73';
+}
+
 // Draws a 1080x1920 story image of one letter: paper background, the letter card,
 // the song pill and the link at the bottom. Returns the canvas.
 function storyCanvas(data = {}) {
@@ -1320,6 +1328,7 @@ function storyCanvas(data = {}) {
   canvas.height = H;
   const ctx = canvas.getContext('2d');
   const mood = moodById(data.mood);
+  const moodColor = moodCanvasColor(mood);
   const ink = '#2b221d';
   const muted = '#8b7c6f';
   const hand = '"Caveat", "Segoe Print", cursive';
@@ -1362,11 +1371,12 @@ function storyCanvas(data = {}) {
   const msgFont = `500 46px ${hand}`;
   ctx.font = msgFont;
   let msgLines = wrapCanvasLines(ctx, data.message || '', w - pad * 2 - 8);
-  if (msgLines.length > 12) msgLines = [...msgLines.slice(0, 11), '…'];
+  if (msgLines.length > 10) msgLines = [...msgLines.slice(0, 9), '…'];
+  const msgTop = top + 236;
   const pillH = 140;
-  const pillTop = top + 210 + msgLines.length * 62;
-  const fromY = pillTop + pillH + 76;
-  const bottom = fromY + 44;
+  const pillTop = msgTop + msgLines.length * 62 + 44;
+  const fromY = pillTop + pillH + 84;
+  const bottom = fromY + 36;
   const h = bottom - top;
 
   ctx.save();
@@ -1381,31 +1391,55 @@ function storyCanvas(data = {}) {
   ctx.save();
   roundRectPath(ctx, x, top, w, h, 30);
   ctx.clip();
-  ctx.fillStyle = mood.color;
+  ctx.fillStyle = moodColor;
   ctx.fillRect(x, top, 14, h);
   ctx.restore();
 
-  ctx.strokeStyle = mood.color;
+  ctx.strokeStyle = moodColor;
   ctx.lineWidth = 3;
   roundRectPath(ctx, x, top, w, h, 30);
   ctx.stroke();
 
+  ctx.save();
+  ctx.globalAlpha = 0.3;
+  ctx.fillStyle = moodColor;
+  ctx.fillRect(W / 2 - 92, top - 14, 184, 38);
+  ctx.restore();
+
   const left = x + pad;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = ink;
-  ctx.font = `500 78px ${hand}`;
-  ctx.fillText(`to ${data.to || 'you'}`, left, top + 128);
 
-  ctx.font = `700 28px ${body}`;
-  ctx.fillStyle = mood.color;
-  ctx.textAlign = 'right';
-  ctx.fillText(`${mood.emoji} ${mood.label.toUpperCase()}`, x + w - pad, top + 104);
+  ctx.fillStyle = muted;
+  ctx.font = `700 26px ${body}`;
+  const prevSpacing = ctx.letterSpacing;
+  ctx.letterSpacing = '6px';
+  ctx.fillText('A SONG FOR', left, top + 78);
+  ctx.letterSpacing = prevSpacing || '0px';
+
+  ctx.fillStyle = moodColor;
+  ctx.font = `500 90px ${hand}`;
+  ctx.fillText(data.to || 'you', left - 2, top + 168);
+
+  const tagText = `${mood.emoji} ${mood.label}`;
+  ctx.font = `600 30px ${body}`;
+  const tagW = ctx.measureText(tagText).width + 56;
+  const tagX = x + w - pad - tagW;
+  ctx.fillStyle = '#fffaf0';
+  roundRectPath(ctx, tagX, top + 46, tagW, 58, 29);
+  ctx.fill();
+  ctx.strokeStyle = moodColor;
+  ctx.lineWidth = 2;
+  roundRectPath(ctx, tagX, top + 46, tagW, 58, 29);
+  ctx.stroke();
+  ctx.fillStyle = moodColor;
+  ctx.textAlign = 'center';
+  ctx.fillText(tagText, tagX + tagW / 2, top + 85);
   ctx.textAlign = 'left';
 
   ctx.font = msgFont;
   ctx.fillStyle = ink;
-  let yy = top + 210;
+  let yy = msgTop;
   for (const line of msgLines) {
     ctx.fillText(line, left, yy);
     yy += 62;
@@ -1427,7 +1461,7 @@ function storyCanvas(data = {}) {
   ctx.beginPath();
   ctx.arc(vx, vy, 23, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.fillStyle = mood.color;
+  ctx.fillStyle = moodColor;
   ctx.beginPath();
   ctx.arc(vx, vy, 10, 0, Math.PI * 2);
   ctx.fill();
@@ -1442,7 +1476,7 @@ function storyCanvas(data = {}) {
   }
 
   const px = left + pillW - 70;
-  ctx.fillStyle = mood.color;
+  ctx.fillStyle = moodColor;
   ctx.beginPath();
   ctx.arc(px, vy, 40, 0, Math.PI * 2);
   ctx.fill();
@@ -1454,16 +1488,15 @@ function storyCanvas(data = {}) {
   ctx.closePath();
   ctx.fill();
 
-  const date = new Date(data.createdAt || Date.now()).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  ctx.fillStyle = muted;
-  ctx.font = `500 32px ${body}`;
-  const fromText = `from ${data.from || 'a friend'} · ${date}`;
-  const fromWidth = ctx.measureText(fromText).width;
-  ctx.fillText(fromText, left, fromY);
+  ctx.fillStyle = '#5c4f45';
+  ctx.font = `500 48px ${hand}`;
+  ctx.fillText(`from ${data.from || 'a friend'}`, left, fromY);
   const stickers = (data.stickers || []).join(' ');
   if (stickers) {
-    ctx.font = `500 42px ${body}`;
-    ctx.fillText(stickers, left + fromWidth + 20, fromY);
+    ctx.textAlign = 'right';
+    ctx.font = `500 44px ${body}`;
+    ctx.fillText(stickers, x + w - pad, fromY);
+    ctx.textAlign = 'left';
   }
 
   ctx.textAlign = 'center';
