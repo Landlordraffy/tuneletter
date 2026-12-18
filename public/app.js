@@ -484,6 +484,25 @@ async function spotifySearchTrack(title, artist) {
   return (data.tracks && data.tracks.items && data.tracks.items[0]) || null;
 }
 
+const SPOTIFY_PROXY = '/api/spotify';
+
+async function spotifyCatalog(path) {
+  const res = await fetch(`${SPOTIFY_PROXY}${path}`);
+  if (!res.ok) {
+    const error = new Error(`Spotify API error ${res.status}`);
+    error.status = res.status;
+    throw error;
+  }
+  return res.json();
+}
+
+async function spotifySearchAny(title, artist) {
+  if (loadSpotifyTokens()) return spotifySearchTrack(title, artist);
+  const query = [title, artist].filter(Boolean).join(' ');
+  const data = await spotifyCatalog(`?q=${encodeURIComponent(query)}`);
+  return (data.tracks || [])[0] || null;
+}
+
 function spotifyPlayerHTML(trackId) {
   return `<div class="player player--spotify" style="--player-h:152px"><iframe src="https://open.spotify.com/embed/track/${encodeURIComponent(trackId)}?utm_source=generator" title="Spotify player" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe></div>`;
 }
@@ -941,14 +960,10 @@ function wireCompose(params) {
   songOptions.addEventListener('click', async (event) => {
     const spBtn = event.target.closest('.song-option__sp');
     if (spBtn) {
-      if (!loadSpotifyTokens()) {
-        toast('Log in with Spotify above to use that.');
-        return;
-      }
       spBtn.disabled = true;
       spBtn.textContent = '…';
       try {
-        const track = await spotifySearchTrack(spBtn.dataset.spTitle, spBtn.dataset.spArtist);
+        const track = await spotifySearchAny(spBtn.dataset.spTitle, spBtn.dataset.spArtist);
         if (!track) {
           toast('Could not find that one on Spotify.');
           return;
@@ -1384,26 +1399,13 @@ function spotifyErrorHTML(error) {
 function spotifyView() {
   const tokens = loadSpotifyTokens();
 
-  if (!tokens) {
-    return `
-    <section class="page-head">
-      <p class="eyebrow">spotify shelf</p>
-      <h1>Browse Spotify music</h1>
-      <p class="page-sub">Log in with Spotify once and your music shows up here.</p>
-    </section>
-    <div class="empty-state empty-state--small">
-      <span class="empty-state__art" aria-hidden="true">♫</span>
-      <h2>Spotify is not connected yet</h2>
-      <p>${spotifyClientId() ? 'Open the composer and press “Log in with Spotify”.' : 'Add your Spotify Client ID in the composer (making one takes a minute), then log in.'}</p>
-      <a class="btn btn--primary" href="#/compose">Go to the composer</a>
-    </div>`;
-  }
-
   return `
   <section class="page-head">
     <p class="eyebrow">spotify shelf</p>
     <h1>Browse Spotify music</h1>
-    <p class="page-sub">Search the whole catalog, or start from the music you already love. Every song can go straight into a letter.</p>
+    <p class="page-sub">${tokens
+      ? 'Search the whole catalog, or start from the music you already love. Every song can go straight into a letter.'
+      : 'Search and preview right here &mdash; no login needed. Every song can go straight into a letter.'}</p>
   </section>
 
   <form class="spotify-search" id="spotify-search-form">
@@ -1412,9 +1414,12 @@ function spotifyView() {
   </form>
 
   <div class="chips" id="spotify-shortcuts">
-    <button class="chip" type="button" data-spotify-shelf="top">✨ Your top tracks</button>
+    <button class="chip" type="button" data-spotify-shelf="trending">🔥 Trending now</button>
+    ${tokens
+      ? `<button class="chip" type="button" data-spotify-shelf="top">✨ Your top tracks</button>
     <button class="chip" type="button" data-spotify-shelf="liked">💚 Liked songs</button>
-    <button class="chip" type="button" data-spotify-shelf="playlists">📂 Your playlists</button>
+    <button class="chip" type="button" data-spotify-shelf="playlists">📂 Your playlists</button>`
+      : `<a class="chip" href="#/compose">Log in for your library</a>`}
   </div>
 
   <ul class="spotify-tracks spotify-tracks--wide" id="spotify-results">
@@ -1465,11 +1470,14 @@ async function wireSpotifyView() {
     return html || '<li class="label-note">Nothing here yet.</li>';
   };
 
+  const tokens = loadSpotifyTokens();
+
   $('#spotify-search-form').addEventListener('submit', (event) => {
     event.preventDefault();
     const query = $('#spotify-search').value.trim();
     if (!query) return;
     run(async () => {
+      if (!tokens) return trackList((await spotifyCatalog(`?q=${encodeURIComponent(query)}`)).tracks || []);
       const data = await spotifyApi(`/search?type=track&limit=12&q=${encodeURIComponent(query)}`);
       return trackList((data.tracks && data.tracks.items) || []);
     });
@@ -1479,6 +1487,11 @@ async function wireSpotifyView() {
     const chip = event.target.closest('[data-spotify-shelf]');
     if (!chip) return;
     const shelf = chip.dataset.spotifyShelf;
+    if (shelf === 'trending') {
+      const embed = (id, title) => `<li class="spotify-trend"><iframe src="https://open.spotify.com/embed/playlist/${id}?utm_source=generator" title="${title}" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe></li>`;
+      results.innerHTML = `<li class="label-note">What the world is playing, straight from Spotify. Press play inside the player.</li>${embed('37i9dQZEVXbMDoHDwVN2tF', 'Top 50 - Global')}${embed('37i9dQZF1DXcBWIGoYBM5M', "Today's Top Hits")}`;
+      return;
+    }
     if (shelf === 'top') {
       run(async () => trackList(((await spotifyApi('/me/top/tracks?limit=25&time_range=medium_term')).items) || []));
     } else if (shelf === 'liked') {
