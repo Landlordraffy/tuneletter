@@ -586,17 +586,21 @@ function letterCardHTML(d = {}, opts = {}) {
     .map((s, i) => `<span class="sticker" style="--i:${i}">${s}</span>`)
     .join('');
 
+  const searchable = Boolean(d.title) && !yt && !sp && !plain;
+
   const play = yt && !plain
     ? `<button class="track__play" type="button" data-yt="${esc(yt)}" aria-label="Play ${esc(d.title || 'the song')}">▶</button>`
     : sp && !plain
       ? `<button class="track__play track__play--spotify" type="button" data-spotify="${esc(sp.kind)}:${esc(sp.id)}" aria-label="Play ${esc(d.title || 'the song')} on Spotify">♫</button>`
-      : '';
+      : searchable
+        ? `<button class="track__play track__play--spotify" type="button" data-sp-search data-title="${esc(d.title)}" data-artist="${esc(d.artist || '')}" aria-label="Find and play ${esc(d.title)}">♫</button>`
+        : '';
 
   const link = d.link && !yt && !plain
     ? `<a class="track__link" href="${esc(d.link)}" target="_blank" rel="noopener noreferrer">open ↗</a>`
     : '';
 
-  const slot = (yt || sp) && !plain ? '<div class="player-slot" hidden></div>' : '';
+  const slot = (yt || sp || searchable) && !plain ? '<div class="player-slot" hidden></div>' : '';
 
   return `
     <article class="letter-card" style="--mood:${mood.color}">
@@ -624,18 +628,41 @@ function letterCardHTML(d = {}, opts = {}) {
     </article>`;
 }
 
-function playTrack(button) {
+async function playTrack(button) {
   const card = button.closest('.letter-card, .world-card');
   const slot = card && card.querySelector('.player-slot');
   const track = button.closest('.track');
   if (!slot || !track) return;
 
+  if (button.dataset.spSearch !== undefined) {
+    const title = button.dataset.title || '';
+    const artist = button.dataset.artist || '';
+    track.hidden = true;
+    slot.hidden = false;
+    slot.innerHTML = '<p class="label-note">Looking for the song on Spotify&hellip;</p>';
+    let found = null;
+    try {
+      found = await spotifySearchAny(title, artist);
+    } catch (_) {
+      found = null;
+    }
+    if (found && found.id) {
+      slot.innerHTML = `<div class="player player--spotify" style="--player-h:152px"><iframe src="https://open.spotify.com/embed/track/${encodeURIComponent(found.id)}?utm_source=generator" title="Spotify player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe><p class="player-note">${esc(found.name)} &mdash; ${esc(spotifyArtists(found))}. No sound? <a href="https://open.spotify.com/track/${encodeURIComponent(found.id)}" target="_blank" rel="noopener noreferrer">open in Spotify ↗</a></p></div>`;
+    } else {
+      slot.innerHTML = `<p class="label-note">Could not find that one on Spotify. <a class="text-link" href="https://open.spotify.com/search/${encodeURIComponent([title, artist].filter(Boolean).join(' '))}" target="_blank" rel="noopener noreferrer">Search Spotify ↗</a> or <a class="text-link" href="https://www.youtube.com/results?search_query=${encodeURIComponent([title, artist].filter(Boolean).join(' '))}" target="_blank" rel="noopener noreferrer">search YouTube ↗</a></p>`;
+    }
+    slot.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    return;
+  }
+
   let src = '';
   let spotifyHeight = 0;
   let spotifyOpen = '';
+  let ytOpen = '';
 
   if (button.dataset.yt) {
     src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(button.dataset.yt)}?autoplay=1&rel=0`;
+    ytOpen = `https://www.youtube.com/watch?v=${encodeURIComponent(button.dataset.yt)}`;
   } else if (button.dataset.spotify) {
     const [kind, id] = button.dataset.spotify.split(':');
     src = `https://open.spotify.com/embed/${encodeURIComponent(kind)}/${encodeURIComponent(id)}?utm_source=generator`;
@@ -649,7 +676,7 @@ function playTrack(button) {
   slot.hidden = false;
   slot.innerHTML = spotifyHeight
     ? `<div class="player player--spotify" style="--player-h:${spotifyHeight}px"><iframe src="${src}" title="Spotify player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" allowfullscreen loading="lazy"></iframe><p class="player-note">No sound? The Spotify player needs you logged in there &mdash; <a href="${spotifyOpen}" target="_blank" rel="noopener noreferrer">open in Spotify ↗</a></p></div>`
-    : `<div class="player"><iframe src="${src}" title="Song player" allow="autoplay; encrypted-media; picture-in-picture; clipboard-write" allowfullscreen></iframe></div>`;
+    : `<div class="player"><iframe src="${src}" title="Song player" allow="autoplay; encrypted-media; picture-in-picture; clipboard-write" allowfullscreen></iframe><p class="player-note">No sound? <a href="${ytOpen}" target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a></p></div>`;
   slot.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
@@ -1555,11 +1582,14 @@ function worldCardHTML(letter) {
   const stickers = Array.isArray(letter.stickers) && letter.stickers.length ? letter.stickers.join(' ') : '';
   const yt = youtubeId(letter.link);
   const sp = spotifyEmbed(letter.link);
+  const searchable = Boolean(letter.title) && !yt && !sp;
   const play = yt
     ? `<button class="track__play" type="button" data-yt="${esc(yt)}" aria-label="Play ${esc(letter.title || 'the song')}">▶</button>`
     : sp
       ? `<button class="track__play track__play--spotify" type="button" data-spotify="${esc(sp.kind)}:${esc(sp.id)}" aria-label="Play ${esc(letter.title || 'the song')} on Spotify">♫</button>`
-      : '';
+      : searchable
+        ? `<button class="track__play track__play--spotify" type="button" data-sp-search data-title="${esc(letter.title)}" data-artist="${esc(letter.artist || '')}" aria-label="Find and play ${esc(letter.title)}">♫</button>`
+        : '';
 
   return `
   <article class="world-card" style="--mood:${m.color}">
@@ -1576,7 +1606,7 @@ function worldCardHTML(letter) {
       </span>
       ${play}
     </div>
-    ${(yt || sp) ? '<div class="player-slot" hidden></div>' : ''}
+    ${(yt || sp || searchable) ? '<div class="player-slot" hidden></div>' : ''}
     <div class="world-card__foot">
       <span>from ${esc(letter.from || 'someone')} · ${date}${stickers ? ` · ${stickers}` : ''}</span>
       <a class="text-link" href="#/letter?id=${encodeURIComponent(letter.id)}">Open ↗</a>
