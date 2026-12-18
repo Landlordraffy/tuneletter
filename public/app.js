@@ -1318,9 +1318,23 @@ function moodCanvasColor(mood) {
   return getComputedStyle(document.documentElement).getPropertyValue(match[1]).trim() || '#d34d73';
 }
 
+// Loads the YouTube thumbnail for a video id so it can be drawn on the canvas
+// (crossOrigin keeps the canvas clean for toBlob). Resolves to null on failure.
+function loadStoryThumb(ytId) {
+  if (!ytId) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = `https://i.ytimg.com/vi/${encodeURIComponent(ytId)}/mqdefault.jpg`;
+  });
+}
+
 // Draws a 1080x1920 story image of one letter: paper background, the letter card,
-// the song pill and the link at the bottom. Returns the canvas.
-function storyCanvas(data = {}) {
+// the song pill, the video picture and the link at the bottom. Returns the canvas.
+async function storyCanvas(data = {}) {
+  const thumb = await loadStoryThumb(youtubeId(data.link));
   const W = 1080;
   const H = 1920;
   const canvas = document.createElement('canvas');
@@ -1371,12 +1385,17 @@ function storyCanvas(data = {}) {
   const msgFont = `500 46px ${hand}`;
   ctx.font = msgFont;
   let msgLines = wrapCanvasLines(ctx, data.message || '', w - pad * 2 - 8);
-  if (msgLines.length > 10) msgLines = [...msgLines.slice(0, 9), '…'];
+  const maxMsg = thumb ? 6 : 10;
+  if (msgLines.length > maxMsg) msgLines = [...msgLines.slice(0, maxMsg - 1), '…'];
   const msgTop = top + 236;
   const pillH = 140;
   const pillTop = msgTop + msgLines.length * 62 + 44;
-  const fromY = pillTop + pillH + 84;
-  const bottom = fromY + 36;
+  const videoW = w - pad * 2;
+  const videoH = Math.round((videoW * 9) / 16);
+  const videoTop = pillTop + pillH + 36;
+  const noteY = videoTop + videoH + 48;
+  const fromY = thumb ? noteY + 70 : pillTop + pillH + 84;
+  const bottom = fromY + 40;
   const h = bottom - top;
 
   ctx.save();
@@ -1488,14 +1507,62 @@ function storyCanvas(data = {}) {
   ctx.closePath();
   ctx.fill();
 
+  if (thumb) {
+    ctx.save();
+    roundRectPath(ctx, left, videoTop, videoW, videoH, 22);
+    ctx.clip();
+    ctx.fillStyle = '#12100e';
+    ctx.fillRect(left, videoTop, videoW, videoH);
+    const scale = Math.max(videoW / thumb.naturalWidth, videoH / thumb.naturalHeight);
+    const tw = thumb.naturalWidth * scale;
+    const th = thumb.naturalHeight * scale;
+    ctx.drawImage(thumb, left + (videoW - tw) / 2, videoTop + (videoH - th) / 2, tw, th);
+    const cx = left + videoW / 2;
+    const cy = videoTop + videoH / 2;
+    ctx.fillStyle = 'rgba(20, 18, 16, 0.55)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 64, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(cx - 16, cy - 26);
+    ctx.lineTo(cx - 16, cy + 26);
+    ctx.lineTo(cx + 30, cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.font = `500 32px ${body}`;
+    ctx.fillStyle = muted;
+    const lead = 'No sound? ';
+    ctx.fillText(lead, left, noteY);
+    ctx.fillStyle = '#5c4f45';
+    ctx.fillText('Open on YouTube ↗', left + ctx.measureText(lead).width, noteY);
+  }
+
+  const dateText = new Date(data.createdAt || Date.now()).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   ctx.fillStyle = '#5c4f45';
   ctx.font = `500 48px ${hand}`;
-  ctx.fillText(`from ${data.from || 'a friend'}`, left, fromY);
+  const fromText = `from ${data.from || 'a friend'}`;
+  ctx.fillText(fromText, left, fromY);
+  let metaX = left + ctx.measureText(fromText).width + 18;
+  ctx.fillStyle = muted;
+  ctx.font = `500 30px ${body}`;
+  ctx.fillText(`· ${dateText}`, metaX, fromY - 4);
+  metaX += ctx.measureText(`· ${dateText}`).width + 16;
   const stickers = (data.stickers || []).join(' ');
   if (stickers) {
+    ctx.font = `500 40px ${body}`;
+    ctx.fillText(stickers, metaX, fromY - 2);
+  }
+
+  if (data.id) {
     ctx.textAlign = 'right';
-    ctx.font = `500 44px ${body}`;
-    ctx.fillText(stickers, x + w - pad, fromY);
+    ctx.fillStyle = '#5c4f45';
+    ctx.font = `600 30px ${body}`;
+    ctx.fillText('Open ↗', x + w - pad, fromY);
+    const openW = ctx.measureText('Open ↗').width;
+    ctx.fillRect(x + w - pad - openW, fromY + 6, openW, 2);
     ctx.textAlign = 'left';
   }
 
@@ -1508,8 +1575,8 @@ function storyCanvas(data = {}) {
   return canvas;
 }
 
-function storyBlob(data) {
-  const canvas = storyCanvas(data);
+async function storyBlob(data) {
+  const canvas = await storyCanvas(data);
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('empty image'))), 'image/png');
   });
