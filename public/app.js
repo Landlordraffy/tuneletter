@@ -344,6 +344,7 @@ function writeStore(key, value) {
 
 const spotifyClientId = () => readStore(SPOTIFY_CLIENT_KEY) || '';
 const setSpotifyClientId = (id) => writeStore(SPOTIFY_CLIENT_KEY, id || null);
+const looksLikeClientId = (id) => /^[0-9a-f]{32}$/i.test(id || '');
 
 function loadSpotifyTokens() {
   try {
@@ -383,6 +384,10 @@ function canSpotifyLogin() {
 async function spotifyLogin() {
   if (!spotifyClientId()) {
     toast('Add your Spotify Client ID first.');
+    return;
+  }
+  if (!looksLikeClientId(spotifyClientId())) {
+    toast('That saved ID is not a Client ID. Open your app at developer.spotify.com and copy its Client ID (32 letters and numbers).');
     return;
   }
   if (!canSpotifyLogin()) {
@@ -752,7 +757,8 @@ function spotifyPanelHTML() {
       <div class="spotify-connect">
         <button type="button" class="btn btn--small btn--spotify" id="spotify-login">Log in with Spotify</button>
         <button type="button" class="text-link" id="spotify-forget-client">Use a different Client ID</button>
-      </div>`;
+      </div>
+      <p class="label-note">If Spotify shows &ldquo;client_id: Invalid&rdquo;, the saved ID is wrong or the app was deleted &mdash; use a different Client ID and paste the right one.</p>`;
   } else {
     body = `
       <div class="spotify-connect">
@@ -1028,6 +1034,10 @@ function wireCompose(params) {
         const id = input ? input.value.trim() : '';
         if (!id) {
           toast('Paste the Client ID first.');
+          return;
+        }
+        if (!looksLikeClientId(id)) {
+          toast('A Client ID is 32 letters and numbers. Copy the Client ID (not the secret) from your Spotify app.');
           return;
         }
         setSpotifyClientId(id);
