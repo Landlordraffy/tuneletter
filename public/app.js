@@ -806,6 +806,7 @@ function spotifyPanelHTML() {
       <div class="spotify-connect">
         <button type="button" class="btn btn--small btn--spotify" id="spotify-login">Log in with Spotify</button>
         <button type="button" class="text-link" id="spotify-own-app">Use my own Spotify app</button>
+        ${readStore(SPOTIFY_CLIENT_KEY) ? '<button type="button" class="text-link" id="spotify-reset-client">Switch to TuneLetter&rsquo;s Spotify app</button>' : ''}
       </div>
       <p class="label-note">If Spotify shows &ldquo;client_id: Invalid&rdquo;, the saved ID is wrong or the app was deleted &mdash; paste the right one below.</p>
       <div id="spotify-setup" hidden>
@@ -1103,6 +1104,15 @@ function wireCompose(params) {
       ownApp.addEventListener('click', () => {
         const setup = $('#spotify-setup');
         if (setup) setup.hidden = false;
+      });
+    }
+
+    const resetClient = $('#spotify-reset-client');
+    if (resetClient) {
+      resetClient.addEventListener('click', () => {
+        setSpotifyClientId('');
+        toast('Using TuneLetter’s Spotify app.');
+        renderSpotifyPanel();
       });
     }
 
