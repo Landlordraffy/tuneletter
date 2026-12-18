@@ -36,9 +36,9 @@ written and designed from scratch here. No copied text, code, or assets.
 - **Browse**: the full song shelf grouped by mood, with inline previews and a
   one-click "Use this song" button that pre-fills the composer.
 - **World browser**: every saved letter appears on a public wall for its 30
-  days, and you can search it by the name a letter was written for. Tick
-  "Keep it out of the World browser" in the composer to hide one (the link
-  still works).
+  days, and you can search it by the name a letter was written for. Press play
+  on a card to hear the song right there. Tick "Keep it out of the World
+  browser" in the composer to hide one (the link still works).
 
 ## Run it
 
@@ -64,8 +64,9 @@ still works; letters just fall back to link-embedded mode.
   has expired (expired letters are deleted on sight).
 - `GET /api/letters?list=1&q=name` returns up to 60 recent letters for the
   World browser page (`#/world`), newest first, filtered by the recipient's
-  name. Letters sent with `hidden: true` are left out; everything else in a
-  letter (message, song, mood, stickers) is public there.
+  name, with the song link so each card can play. Letters sent with
+  `hidden: true` are left out; everything else in a letter (message, song,
+  mood, stickers) is public there.
 - `netlify/functions/cleanup.mjs` runs daily at 03:00 UTC and deletes any
   letter past its expiry date.
 - Letters live at `/letter/<12-char id>` (a `_redirects` rule serves the app for

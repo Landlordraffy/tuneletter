@@ -594,7 +594,7 @@ function letterCardHTML(d = {}, opts = {}) {
 }
 
 function playTrack(button) {
-  const card = button.closest('.letter-card');
+  const card = button.closest('.letter-card, .world-card');
   const slot = card && card.querySelector('.player-slot');
   const track = button.closest('.track');
   if (!slot || !track) return;
@@ -1500,6 +1500,13 @@ function worldCardHTML(letter) {
   const message = String(letter.message || '');
   const excerpt = message.length > 150 ? `${message.slice(0, 150).trim()}…` : message;
   const stickers = Array.isArray(letter.stickers) && letter.stickers.length ? letter.stickers.join(' ') : '';
+  const yt = youtubeId(letter.link);
+  const sp = spotifyEmbed(letter.link);
+  const play = yt
+    ? `<button class="track__play" type="button" data-yt="${esc(yt)}" aria-label="Play ${esc(letter.title || 'the song')}">▶</button>`
+    : sp
+      ? `<button class="track__play track__play--spotify" type="button" data-spotify="${esc(sp.kind)}:${esc(sp.id)}" aria-label="Play ${esc(letter.title || 'the song')} on Spotify">♫</button>`
+      : '';
 
   return `
   <article class="world-card" style="--mood:${m.color}">
@@ -1508,10 +1515,15 @@ function worldCardHTML(letter) {
       <span class="world-card__mood">${m.emoji} ${m.label}</span>
     </div>
     <p class="world-card__message">${esc(excerpt)}</p>
-    <div class="world-card__song">
+    <div class="track world-card__song">
       <span class="vinyl vinyl--sm" aria-hidden="true"></span>
-      <span><strong>${esc(letter.title || 'a song')}</strong>${letter.artist ? ` · ${esc(letter.artist)}` : ''}</span>
+      <span class="track__meta">
+        <span class="track__title">${esc(letter.title || 'Untitled song')}</span>
+        ${letter.artist ? `<span class="track__artist">${esc(letter.artist)}</span>` : ''}
+      </span>
+      ${play}
     </div>
+    ${(yt || sp) ? '<div class="player-slot" hidden></div>' : ''}
     <div class="world-card__foot">
       <span>from ${esc(letter.from || 'someone')} · ${date}${stickers ? ` · ${stickers}` : ''}</span>
       <a class="text-link" href="#/letter?id=${encodeURIComponent(letter.id)}">Open ↗</a>

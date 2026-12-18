@@ -158,6 +158,7 @@ export default async (request) => {
             mood: record.mood,
             message: record.message,
             stickers: record.stickers,
+            link: record.link,
             createdAt: record.createdAt,
             expiresAt: record.expiresAt
           }));
