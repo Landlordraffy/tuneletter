@@ -1373,7 +1373,7 @@ function browseView(params) {
 function spotifyErrorHTML(error) {
   if (error && (error.status === 403 || error.status === 401)) {
     return `<li class="label-note spotify-note">
-      Spotify is not letting this account in yet (error ${esc(String(error.status))}). TuneLetter&rsquo;s Spotify app is still in development mode, so only accounts added to it by its owner can read a library.
+      Spotify is not letting this account in yet (error ${esc(String(error.status))}). TuneLetter&rsquo;s Spotify app is on Spotify&rsquo;s Personal tier, so only accounts added to it by its owner (up to five) can read a library.
       <br /><a class="text-link" href="https://open.spotify.com/collection/tracks" target="_blank" rel="noopener noreferrer">Open your library on Spotify ↗</a>
       <br />Or make your own free Spotify app and paste its Client ID under &ldquo;Use my own Spotify app&rdquo; in the composer. Searching and previewing still work here.
     </li>`;

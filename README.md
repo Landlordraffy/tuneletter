@@ -86,8 +86,10 @@ design), so visitors just press "Log in with Spotify".
 - The registered Redirect URI is `https://tuneletter.netlify.app/`. Login only
   works from that address until you add your own (Spotify refuses insecure
   redirect URIs, so `http://localhost` may be rejected).
-- Spotify apps in development mode only let the app owner and users added in
-  the dashboard's User Management log in. Wider use needs Spotify's review.
+- Spotify apps on the Personal tier only let the app owner (who needs
+  Premium) and up to five users added in the dashboard's User Management log
+  in. Business access, which opens the app to all Spotify users, needs an
+  approved application at developer.spotify.com.
 
 ## Files
 
