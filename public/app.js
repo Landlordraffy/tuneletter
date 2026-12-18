@@ -317,6 +317,8 @@ const SPOTIFY_AUTH = 'https://accounts.spotify.com/authorize';
 const SPOTIFY_TOKEN = 'https://accounts.spotify.com/api/token';
 const SPOTIFY_SCOPES = 'user-read-private user-read-email user-library-read user-top-read playlist-read-private';
 const SPOTIFY_CLIENT_KEY = 'tuneletter.spotify.clientId';
+// TuneLetter's own Spotify app Client ID (public by design: PKCE needs no secret).
+const SPOTIFY_DEFAULT_CLIENT_ID = '3b267d261a3248d0b42e757cafd821de';
 const SPOTIFY_TOKENS_KEY = 'tuneletter.spotify.tokens';
 const SPOTIFY_VERIFIER_KEY = 'tuneletter.spotify.verifier';
 const SPOTIFY_STATE_KEY = 'tuneletter.spotify.state';
@@ -342,7 +344,7 @@ function writeStore(key, value) {
   }
 }
 
-const spotifyClientId = () => readStore(SPOTIFY_CLIENT_KEY) || '';
+const spotifyClientId = () => readStore(SPOTIFY_CLIENT_KEY) || SPOTIFY_DEFAULT_CLIENT_ID;
 const setSpotifyClientId = (id) => writeStore(SPOTIFY_CLIENT_KEY, id || null);
 const looksLikeClientId = (id) => /^[0-9a-f]{32}$/i.test(id || '');
 
@@ -744,26 +746,21 @@ function spotifyPanelHTML() {
   const tokens = loadSpotifyTokens();
 
   let body;
-  if (!clientId) {
+  if (!tokens) {
     body = `
       <p class="label-note">Without any login you can already browse and search songs, preview them, and send letters with playable players &mdash; that part is complete. Logging in only adds your own Spotify library to pick from.</p>
       <div class="spotify-connect">
         <button type="button" class="btn btn--small btn--spotify" id="spotify-login">Log in with Spotify</button>
+        <button type="button" class="text-link" id="spotify-own-app">Use my own Spotify app</button>
       </div>
+      <p class="label-note">If Spotify shows &ldquo;client_id: Invalid&rdquo;, the saved ID is wrong or the app was deleted &mdash; paste the right one below.</p>
       <div id="spotify-setup" hidden>
         <div class="spotify-connect">
           <input id="spotify-client-id" type="text" placeholder="Spotify Client ID" autocomplete="off" spellcheck="false" />
           <button type="button" class="btn btn--small" id="spotify-save-client">Save</button>
         </div>
-        <p class="label-note">One-time setup: make a free app at developer.spotify.com, then add this redirect URI in the app settings: <code>${esc(spotifyRedirectUri())}</code> <button type="button" class="text-link" id="spotify-copy-redirect">copy</button></p>
+        <p class="label-note">Add this redirect URI in your Spotify app settings: <code>${esc(spotifyRedirectUri())}</code> <button type="button" class="text-link" id="spotify-copy-redirect">copy</button></p>
       </div>`;
-  } else if (!tokens) {
-    body = `
-      <div class="spotify-connect">
-        <button type="button" class="btn btn--small btn--spotify" id="spotify-login">Log in with Spotify</button>
-        <button type="button" class="text-link" id="spotify-forget-client">Use a different Client ID</button>
-      </div>
-      <p class="label-note">If Spotify shows &ldquo;client_id: Invalid&rdquo;, the saved ID is wrong or the app was deleted &mdash; use a different Client ID and paste the right one.</p>`;
   } else {
     body = `
       <div class="spotify-connect">
@@ -1051,23 +1048,17 @@ function wireCompose(params) {
       });
     }
 
-    const forget = $('#spotify-forget-client');
-    if (forget) {
-      forget.addEventListener('click', () => {
-        setSpotifyClientId('');
-        renderSpotifyPanel();
+    const ownApp = $('#spotify-own-app');
+    if (ownApp) {
+      ownApp.addEventListener('click', () => {
+        const setup = $('#spotify-setup');
+        if (setup) setup.hidden = false;
       });
     }
 
     const login = $('#spotify-login');
     if (login) {
       login.addEventListener('click', () => {
-        if (!spotifyClientId()) {
-          const setup = $('#spotify-setup');
-          if (setup) setup.hidden = false;
-          toast('One-time setup: paste your Spotify Client ID.');
-          return;
-        }
         spotifyLogin();
       });
     }

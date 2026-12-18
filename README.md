@@ -77,19 +77,17 @@ still works; letters just fall back to link-embedded mode.
 
 The composer can show your own Spotify music and let you preview it before
 sending a letter. It uses Spotify's Authorization Code + PKCE flow, so there is
-no server and no client secret.
+no server and no client secret. TuneLetter ships with its own Spotify app's
+Client ID (`3b267d261a3248d0b42e757cafd821de` in `public/app.js`, public by
+design), so visitors just press "Log in with Spotify".
 
-1. Create a free app at https://developer.spotify.com/dashboard.
-2. In the app settings, add this Redirect URI exactly:
-   `https://tuneletter.netlify.app/` (and `http://localhost:8000/`
-   if you serve it locally).
-3. Copy the app's Client ID and paste it into the "From your Spotify" box in
-   the composer. It stays in your browser.
-4. Press "Log in with Spotify". Browse your top tracks and saved songs, hear
-   them in the player, and fill the letter with one click.
-
-Spotify apps in development mode only let the app owner (and users you add in
-the dashboard) log in.
+- To use a different Spotify app, press "Use my own Spotify app" in the
+  composer and paste its Client ID. It stays in your browser.
+- The registered Redirect URI is `https://tuneletter.netlify.app/`. Login only
+  works from that address until you add your own (Spotify refuses insecure
+  redirect URIs, so `http://localhost` may be rejected).
+- Spotify apps in development mode only let the app owner and users added in
+  the dashboard's User Management log in. Wider use needs Spotify's review.
 
 ## Files
 
