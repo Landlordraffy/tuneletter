@@ -746,12 +746,17 @@ function spotifyPanelHTML() {
   let body;
   if (!clientId) {
     body = `
-      <p class="label-note">Log in with Spotify to pick from your own music. Paste your Spotify app&rsquo;s Client ID to start.</p>
+      <p class="label-note">Without any login you can already browse and search songs, preview them, and send letters with playable players &mdash; that part is complete. Logging in only adds your own Spotify library to pick from.</p>
       <div class="spotify-connect">
-        <input id="spotify-client-id" type="text" placeholder="Spotify Client ID" autocomplete="off" spellcheck="false" />
-        <button type="button" class="btn btn--small" id="spotify-save-client">Save</button>
+        <button type="button" class="btn btn--small btn--spotify" id="spotify-login">Log in with Spotify</button>
       </div>
-      <p class="label-note">Make one free at developer.spotify.com, then add this redirect URI in the app settings: <code>${esc(spotifyRedirectUri())}</code> <button type="button" class="text-link" id="spotify-copy-redirect">copy</button></p>`;
+      <div id="spotify-setup" hidden>
+        <div class="spotify-connect">
+          <input id="spotify-client-id" type="text" placeholder="Spotify Client ID" autocomplete="off" spellcheck="false" />
+          <button type="button" class="btn btn--small" id="spotify-save-client">Save</button>
+        </div>
+        <p class="label-note">One-time setup: make a free app at developer.spotify.com, then add this redirect URI in the app settings: <code>${esc(spotifyRedirectUri())}</code> <button type="button" class="text-link" id="spotify-copy-redirect">copy</button></p>
+      </div>`;
   } else if (!tokens) {
     body = `
       <div class="spotify-connect">
@@ -1055,7 +1060,17 @@ function wireCompose(params) {
     }
 
     const login = $('#spotify-login');
-    if (login) login.addEventListener('click', spotifyLogin);
+    if (login) {
+      login.addEventListener('click', () => {
+        if (!spotifyClientId()) {
+          const setup = $('#spotify-setup');
+          if (setup) setup.hidden = false;
+          toast('One-time setup: paste your Spotify Client ID.');
+          return;
+        }
+        spotifyLogin();
+      });
+    }
 
     const logout = $('#spotify-logout');
     if (logout) {
